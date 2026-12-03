@@ -13,7 +13,7 @@ const USAGE = `Usage: stirctl <command>
 
   start <item>                 Run the start checks, commit the tests on the work branch stir/<item>,
                                record the baseline
-  verify [--baseline <sha>]    Check protected paths, test list and the configured checks
+  verify [--baseline <sha>]    Check protected paths, test list and the implementer checks
   commit-round <message>       Commit the current changes
   finish <message>             Squash the item into one commit and clear its state
   status                       Show the item in progress
@@ -155,8 +155,8 @@ function config(io: Io, { positionals }: Args): void {
       `- Read from: \`${file}\``,
       `- Protected paths (the tests): ${values.protected.map((glob) => `\`${glob}\``).join(", ")}`,
       `- Command listing the tests: ${values.listTests ? `\`${values.listTests}\`` : "(none)"}`,
-      `- Checks \`stirctl start\` runs before it commits the tests, in order:\n${list(values.startChecks)}`,
-      `- Checks a FINISHED must pass, in order:\n${list(values.checks)}`,
+      `- Start checks, run by \`stirctl start\` before it commits the tests, in order:\n${list(values.startChecks)}`,
+      `- Implementer checks, a FINISHED must pass them, in order:\n${list(values.implementerChecks)}`,
       `- Review rounds: at least ${values.minReviewRounds}, at most ${values.maxReviewRounds}`,
     ].join("\n"),
   );

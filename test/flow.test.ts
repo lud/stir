@@ -177,7 +177,7 @@ describe("verify", () => {
   });
 
   test("keeps the last 80 lines of a check output", async () => {
-    const dir = await started({ ...CONFIG, checks: [{ name: "long", run: "seq 100; exit 3" }] });
+    const dir = await started({ ...CONFIG, implementerChecks: [{ name: "long", run: "seq 100; exit 3" }] });
     const result = await stirctl(dir, ["verify"]);
     assert.match(result.stdout, /exit code 3\):\n\[20 lines cut\]\n21\n/);
     assert.match(result.stdout, /\n100\n$/);
@@ -186,7 +186,7 @@ describe("verify", () => {
   test("stops at the first failing check", async () => {
     const dir = await started({
       ...CONFIG,
-      checks: [
+      implementerChecks: [
         { name: "first", run: "true" },
         { name: "second", run: "exit 1" },
         { name: "third", run: "exit 1" },

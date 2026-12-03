@@ -5,7 +5,7 @@ import { project, repo, stirctl, write } from "./helpers.ts";
 const FULL = {
   protected: ["test/**", "fixtures/**"],
   listTests: "node --test --list",
-  checks: [
+  implementerChecks: [
     { name: "tests", run: "node --test" },
     { name: "types", run: "tsc --noEmit" },
   ],
@@ -23,9 +23,9 @@ describe("config", () => {
         "- Read from: `.claude/stir.json`",
         "- Protected paths (the tests): `test/**`, `fixtures/**`",
         "- Command listing the tests: `node --test --list`",
-        "- Checks `stirctl start` runs before it commits the tests, in order:",
+        "- Start checks, run by `stirctl start` before it commits the tests, in order:",
         "  - format: `prettier --check test`",
-        "- Checks a FINISHED must pass, in order:",
+        "- Implementer checks, a FINISHED must pass them, in order:",
         "  - tests: `node --test`",
         "  - types: `tsc --noEmit`",
         "- Review rounds: at least 1, at most 4",
@@ -37,8 +37,8 @@ describe("config", () => {
   test("shows the defaults of a minimal configuration", async () => {
     const result = await stirctl(project({ protected: ["test/**"] }), ["config"]);
     assert.match(result.stdout, /- Command listing the tests: \(none\)\n/);
-    assert.match(result.stdout, /- Checks `stirctl start` runs before it commits the tests, in order:\n {2}\(none\)\n/);
-    assert.match(result.stdout, /- Checks a FINISHED must pass, in order:\n {2}\(none\)\n/);
+    assert.match(result.stdout, /- Start checks, run by `stirctl start` before it commits the tests, in order:\n {2}\(none\)\n/);
+    assert.match(result.stdout, /- Implementer checks, a FINISHED must pass them, in order:\n {2}\(none\)\n/);
     assert.match(result.stdout, /- Review rounds: at least 2, at most 5\n$/);
   });
 
@@ -71,6 +71,7 @@ describe("config", () => {
 
   const invalid: [string, object, RegExp][] = [
     ["no protected path", {}, /"protected" must list at least one glob/],
+    ["the former \"checks\" key", { protected: ["t/**"], checks: [] }, /"checks" is now "implementerChecks": rename it/],
     ["an empty protected list", { protected: [] }, /"protected" must list at least one glob/],
     ["a minimum of 0 review rounds", { protected: ["t/**"], minReviewRounds: 0 }, /"minReviewRounds" must be an integer of at least 1/],
     ["a fractional minimum", { protected: ["t/**"], minReviewRounds: 1.5 }, /"minReviewRounds" must be an integer/],

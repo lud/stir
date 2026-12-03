@@ -70,9 +70,9 @@ Examples, to adapt and try:
 
 Run it and show the user its output.
 
-## 4. Checks
+## 4. Implementer checks
 
-The commands a `FINISHED` must pass, in order, each run with `sh -c` from the root of the
+`implementerChecks`: the commands a `FINISHED` must pass, in order, each run with `sh -c` from the root of the
 repository. The first that fails sends the implementer back with its output (the last 80
 lines), and the next ones do not run. So a check exits with `0` when the work is good, and
 otherwise prints what the implementer must fix.
@@ -117,12 +117,12 @@ files half written. For each one:
 ## 5. Start checks
 
 The commands `stirctl start` runs before it commits the tests, in order, each run with
-`sh -c` from the root of the repository: `startChecks`, the same shape as `checks`. The
+`sh -c` from the root of the repository: `startChecks`, the same shape as `implementerChecks`. The
 first that fails stops `start` with its output, and nothing is committed. They catch what
 the orchestrator leaves in the tests and the implementer cannot fix, the tests being
 protected: an unformatted test file, a construct the linter rejects.
 
-- Propose the checks of section 4 that look at the test files without running them: the
+- Propose the implementer checks that look at the test files without running them: the
   formatter in check mode, the linter. A check that covers the test files and fails on
   them fails every `FINISHED`, whatever the implementer does: the start checks stop that
   before the implementer starts.
@@ -144,7 +144,7 @@ Write `.claude/stir.json`, for example:
 {
   "protected": ["test/**"],
   "listTests": "node --test --test-reporter=tap 2>/dev/null | sed -n 's/^ *# Subtest: //p'",
-  "checks": [
+  "implementerChecks": [
     {"name": "tests and coverage", "run": "excuse check --run-coverage"},
     {"name": "lint", "run": "npx eslint ."}
   ],
@@ -160,7 +160,7 @@ Then:
 
 1. Run `${CLAUDE_PLUGIN_ROOT}/bin/stirctl config`: it reads the file back, or says what is
    wrong in it.
-2. Run each check and start check once and tell the user whether it passes on the code
+2. Run each implementer check and start check once and tell the user whether it passes on the code
    as it is: a check that fails now will fail every `FINISHED`, whatever the implementer
    does, and a start check that fails now will stop every `stirctl start`.
 3. For teammates to get stir, the plugin is enabled at project scope: `enabledPlugins` in

@@ -15,7 +15,7 @@ export type Check = { name: string; run: string };
 export type Config = {
   protected: string[];
   listTests?: string;
-  checks: Check[];
+  implementerChecks: Check[];
   startChecks: Check[];
   minReviewRounds: number;
   maxReviewRounds: number;
@@ -71,7 +71,10 @@ export function writeCounter(cwd: string, agentId: string, name: string, value: 
 export function readConfig(cwd: string): Config {
   const file = configFile(cwd);
   if (!existsSync(file)) throw new StirError(`no configuration: ${file} is missing, run /stir:setup`);
-  const config = JSON.parse(readFileSync(file, "utf8")) as Partial<Config>;
+  const config = JSON.parse(readFileSync(file, "utf8")) as Partial<Config> & { checks?: unknown };
+  if (config.checks !== undefined) {
+    throw new StirError(`${file}: "checks" is now "implementerChecks": rename it`);
+  }
   if (!Array.isArray(config.protected) || config.protected.length === 0) {
     throw new StirError(`${file}: "protected" must list at least one glob`);
   }
@@ -80,7 +83,7 @@ export function readConfig(cwd: string): Config {
   if (!Number.isInteger(minReviewRounds) || minReviewRounds < 1 || !Number.isInteger(maxReviewRounds) || maxReviewRounds < minReviewRounds) {
     throw new StirError(`${file}: "minReviewRounds" must be an integer of at least 1, "maxReviewRounds" one of at least "minReviewRounds"`);
   }
-  return { protected: config.protected, listTests: config.listTests, checks: config.checks ?? [], startChecks: config.startChecks ?? [], minReviewRounds, maxReviewRounds };
+  return { protected: config.protected, listTests: config.listTests, implementerChecks: config.implementerChecks ?? [], startChecks: config.startChecks ?? [], minReviewRounds, maxReviewRounds };
 }
 
 export function logHook(cwd: string, entry: Record<string, unknown>): void {

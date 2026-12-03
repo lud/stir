@@ -77,5 +77,5 @@ export function verifyAll(config: Config, baseline: string, baselineTests: strin
   if (problems.length > 0) {
     return [...problems, "The checks did not run: restore the tests first."];
   }
-  return checkProblems(config.checks, cwd);
+  return checkProblems(config.implementerChecks, cwd);
 }

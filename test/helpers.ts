@@ -55,7 +55,7 @@ export function repo(files: Record<string, string> = { "README.md": "demo\n" }):
 export const CONFIG = {
   protected: ["test/**"],
   listTests: "cat names.txt",
-  checks: [{ name: "done", run: "test -f src/done.txt || { echo 'src/done.txt is missing'; exit 1; }" }],
+  implementerChecks: [{ name: "done", run: "test -f src/done.txt || { echo 'src/done.txt is missing'; exit 1; }" }],
 };
 
 export function project(config: object = CONFIG): string {
