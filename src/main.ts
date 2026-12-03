@@ -26,8 +26,8 @@ function requireRoot(): string {
   return root;
 }
 
-function staged(root: string): boolean {
-  git(["add", "-A", "--", ".", ":(exclude).claude/stir.local.json"], root);
+function staged(root: string, pathspecs: string[] = ["."]): boolean {
+  git(["add", "-A", "--", ...pathspecs, ":(exclude).claude/stir.local.json"], root);
   return !gitOk(["diff", "--cached", "--quiet"], root);
 }
 
@@ -55,7 +55,8 @@ function start(args: string[]): void {
     git(["switch", "-c", branch], root);
   }
   const base = existing?.base ?? git(["rev-parse", "HEAD"], root).trim();
-  if (staged(root)) {
+  const scope = existing === null ? ["."] : config.protected.map((glob) => `:(glob)${glob}`);
+  if (staged(root, scope)) {
     git(["commit", "-q", "-m", existing ? `test(${item}): update the tests` : `test(${item}): add the tests`], root);
   } else if (existing === null) {
     throw new StirError("nothing to commit: write the tests first");
@@ -63,8 +64,9 @@ function start(args: string[]): void {
   const baseline = git(["rev-parse", "HEAD"], root).trim();
   const tests = listTests(config, root);
   writeItem(root, { item, branch, base, baseline, tests });
-  console.log(`item: ${item}\nbranch: ${branch}\nbaseline: ${baseline}\ntests listed: ${tests.length}`);
+  console.log(`item: ${item}\nbranch: ${branch}\nbase: ${base}\nbaseline: ${baseline}\ntests listed: ${config.listTests ? tests.length : "n/a (no command listing the tests is configured)"}`);
   console.log(`\nKeep the baseline: check every FINISHED with \`stirctl verify --baseline ${baseline}\`.`);
+  console.log(`Reviewers review the whole item, tests included: \`${base.slice(0, 12)}..HEAD\`.`);
 }
 
 function verify(args: string[]): number {

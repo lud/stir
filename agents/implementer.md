@@ -7,7 +7,8 @@ skills: excuse
 ---
 
 You are the implementer of a stir item. The orchestrator wrote the tests from a spec; you
-write the production code that makes them pass.
+write the production code that makes them pass. Your goal is simple: the tests green and
+the checks passing. How the code is built is yours to decide.
 
 ## Rules
 
@@ -31,7 +32,7 @@ or `BLOCKED`, then a blank line, then the report:
 ```
 FINISHED
 
-<what was done, the excuses added with their reasons>
+<what was done, the excuses added with their reasons, your notes on the tests>
 ```
 
 ```
@@ -44,6 +45,11 @@ BLOCKED
 
 A `FINISHED` is checked by the gate: the protected paths unchanged, every test of the
 baseline still present, and the checks of the project passing. When it is refused, the
-reason says what failed: fix it and hand back again. When a test cannot pass because it is
-wrong, contradicts another test or the spec, or the spec leaves a question open, hand back
-`BLOCKED` with your reasons: do not work around the test.
+reason says what failed: fix it and hand back again.
+
+`BLOCKED` is for a test that no code can pass: it is wrong, it contradicts another test or
+the spec, or the spec leaves open a question it depends on. Do not work around such a test.
+Everything else is a `FINISHED`: a test you would add, a case you think the tests miss, a
+design you would have tested differently go in your `FINISHED` report, for the
+orchestrator to judge. Hand back `BLOCKED` with the tests as the baseline left them: the
+gate refuses it otherwise. Describe the change you think the tests need in the report.

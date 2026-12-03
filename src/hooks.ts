@@ -1,7 +1,8 @@
 import { logHook, readConfig, readCounter, readItem, writeCounter } from "./state.ts";
-import { verifyAll } from "./verify.ts";
+import { protectedProblems, testListProblems, verifyAll } from "./verify.ts";
 
 const MAX_BLOCKS = 20;
+const MAX_BLOCKED_REFUSALS = 3;
 const MAX_STOP_REMINDERS = 3;
 const IMPLEMENTER = /^(stir:)?implementer$/;
 
@@ -21,7 +22,7 @@ const CONTRACT = `The report starts with a marker line, exactly FINISHED or BLOC
 
 FINISHED
 
-<what was done, the excuses added with their reasons>
+<what was done, the excuses added with their reasons, your notes on the tests>
 
 or
 
@@ -64,6 +65,48 @@ export async function log(tag: string): Promise<void> {
   logHook(hookCwd(input), { tag, env: environment(), input });
 }
 
+function blockedGate(cwd: string, input: HookInput, decide: (decision: string, detail?: string) => void): void {
+  try {
+    const item = readItem(cwd);
+    if (item === null) {
+      decide("allowed: BLOCKED, no baseline");
+      return;
+    }
+    const config = readConfig(cwd);
+    const problems = [
+      ...protectedProblems(config, item.baseline, cwd),
+      ...testListProblems(config, item.tests, cwd),
+    ];
+    if (problems.length === 0) {
+      decide("allowed: BLOCKED");
+      return;
+    }
+    const agentId = input.agent_id ?? "unknown";
+    const refusals = readCounter(cwd, agentId, "blocked-refusals") + 1;
+    if (refusals > MAX_BLOCKED_REFUSALS) {
+      decide("allowed: BLOCKED with the tests changed, refusal limit reached", problems.join("\n\n"));
+      process.stdout.write(
+        JSON.stringify({
+          systemMessage:
+            "stir: a BLOCKED report was let through with the protected paths changed: " +
+            "restore them (`git diff <baseline> -- <protected paths>`) before you change the tests.",
+        }),
+      );
+      return;
+    }
+    writeCounter(cwd, agentId, "blocked-refusals", refusals);
+    decide(`denied: BLOCKED with the tests changed (${refusals}/${MAX_BLOCKED_REFUSALS})`, problems.join("\n\n"));
+    deny(
+      `stir refused your BLOCKED report (refusal ${refusals} of ${MAX_BLOCKED_REFUSALS}): ` +
+        "the tests must be as the baseline left them when you hand back, BLOCKED included.\n\n" +
+        problems.join("\n\n") +
+        "\n\nRestore them, then hand back again. Describe in the report the change to the tests you think is needed.",
+    );
+  } catch (error) {
+    decide("allowed: BLOCKED, check error", String(error));
+  }
+}
+
 export async function gate(): Promise<void> {
   const input = await readInput();
   const cwd = hookCwd(input);
@@ -78,7 +121,7 @@ export async function gate(): Promise<void> {
   const marker = message.split("\n")[0].trimEnd();
 
   if (marker === "BLOCKED") {
-    decide("allowed: BLOCKED");
+    blockedGate(cwd, input, decide);
     return;
   }
   if (marker !== "FINISHED") {

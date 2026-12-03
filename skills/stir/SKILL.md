@@ -22,6 +22,11 @@ when that file exists. Its configuration now:
 When a check runs `excuse` (a `test-excuses.txt` file in the project), load the `excuse`
 skill: it says how the tool works and how to fix what `excuse check` reports.
 
+Run the subagents in the foreground and wait for their report. Ending your turn while the
+implementer works runs the project's `Stop` hooks on a tree that is red by design: your
+tests failing, its files half written. Their complaints are not yours to fix, and fixing
+anything would collide with its work.
+
 ## 1. Scope the item
 
 Read the spec. Pick the item: the whole spec when it is small, a coherent part otherwise.
@@ -30,12 +35,29 @@ the user before writing them.
 
 ## 2. Write the tests
 
-Write the tests of the item in the protected paths. They cover what the spec states,
-including its error cases. Add only the stubs the tests need to load (the module and its
-exported names, throwing "not implemented"), so every test runs and fails: no production
-logic. Run the tests to see them fail for the right reason.
+The tests are where the value of the item lies: they turn the spec into code. When they
+are thorough and correct, any code that passes them is good enough, and that is why a
+cheaper model writes it. The code is the implementer's to design.
+
+Write the tests of the item in the protected paths. They state the requirements: given
+these inputs, this outcome. Test through the entry points the spec names (the public API,
+the endpoint, the command, the page), not through modules or functions you picture inside
+the implementation. Test a specific function or module only when the spec itself is about
+it: a low-level piece whose interface is the requirement.
+
+They cover everything the spec states: each rule, its edge cases, its error cases. A
+requirement no test checks is one the implementer may miss and the gate will not catch.
+
+Add only the stubs the tests need to load (the entry points, throwing "not implemented"),
+so every test runs and fails: no production logic, no internal structure. Run the tests to
+see them fail for the right reason.
 
 ## 3. Hand off
+
+The first `stirctl start` of an item commits every uncommitted change of the working tree
+with the tests, not only yours. Run `git status` first: when it shows files other than
+your tests and stubs, list them to the user and ask whether they go into the item, or
+whether the user commits or stashes them first.
 
 ```
 stirctl start <item>
@@ -47,7 +69,8 @@ against anything on disk.
 
 ## 4. Start the implementer
 
-Start the `stir:implementer` subagent (Agent tool) with: the spec path and the item, the
+Start the `stir:implementer` subagent (Agent tool, in the foreground:
+`run_in_background: false`) with: the spec path and the item, the
 test files, the module to write, and anything you decided that the spec does not say. Not
 your opinion on how to write the code, unless the spec asks for it.
 
@@ -61,9 +84,12 @@ It hands back one of:
   not needed: send the implementer back to remove it. A test that is missing: write it,
   run `stirctl start <item>` again (a new baseline, keep the new SHA), and send the
   implementer back.
-- `BLOCKED`: judge. The test is right: send the implementer back with the explanation. The
-  test is wrong: fix it, run `stirctl start <item>` again (a new baseline, keep the new
-  SHA), and send the implementer back. The spec has a gap: ask the user.
+- `BLOCKED`: judge. The gate lets a `BLOCKED` through only with the tests as the baseline
+  left them, so what you change in them next is yours. The test is right: send the
+  implementer back with the explanation. The test is wrong: fix it, run `stirctl start
+  <item>` again (a new baseline, keep the new SHA), and send the implementer back. Its work
+  so far stays uncommitted: the next `commit-round` commits it. The spec has a gap: ask
+  the user.
 - No report: resume it once with SendMessage, or treat it as stuck and tell the user.
 
 Then commit the round: `stirctl commit-round "feat(<item>): implement"`.
@@ -73,15 +99,19 @@ Then commit the round: `stirctl commit-round "feat(<item>): implement"`.
 At least !`${CLAUDE_PLUGIN_ROOT}/bin/stirctl config minReviewRounds` rounds, at most
 !`${CLAUDE_PLUGIN_ROOT}/bin/stirctl config maxReviewRounds`. Each round:
 
-1. Start a fresh `stir:reviewer` subagent with the spec path and the range to review:
-   `<baseline>..HEAD` for the whole item. Do not give it the implementer's report.
+1. Start a fresh `stir:reviewer` subagent, in the foreground, with the spec path and the range to review:
+   `<base>..HEAD` for the whole item, tests included (`stirctl start` prints the base).
+   Do not give it the implementer's report.
 2. Sort the findings: accepted, rejected, nit, or a spec gap for the user. A nit is not an
    accepted finding; you may still pass nits on.
-3. Send the accepted findings (and the nits you keep) to the implementer as instructions:
+3. Fix the accepted findings on the tests yourself first: run `stirctl start <item>` again
+   (a new baseline, keep the new SHA).
+4. Send the accepted findings on the code (and the nits you keep), and the tests you
+   changed, to the implementer as instructions:
    resume it with SendMessage, or start a fresh one with a summary when its context is
    long. Its `FINISHED` goes through the gate again; run `stirctl verify --baseline <sha>`
    again.
-4. `stirctl commit-round "fix(<item>): review round <n>"`.
+5. `stirctl commit-round "fix(<item>): review round <n>"`.
 
 Once the minimum is reached, stop at the first round that brings no accepted finding.
 

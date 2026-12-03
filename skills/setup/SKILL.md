@@ -97,6 +97,23 @@ otherwise prints what the implementer must fix.
   makes the gate refuse every handback. Prefer check modes (`mix format
   --check-formatted`, `cargo fmt --check`).
 
+Look at the hooks too: the project's (`.claude/settings.json`,
+`.claude/settings.local.json`) and those of its plugins. A `Stop` hook that checks the
+whole tree (tests, formatter, linter, `excuse`) does the gate's job outside stir, and
+fails while an item is in progress: the tests are red until the implementer is done, its
+files half written. For each one:
+
+- Its commands become checks, when the checks above do not cover them yet.
+- The hook stays, for sessions without stir, and skips while an item is in progress: the
+  file `$(git rev-parse --git-dir)/stir/item.json` exists from `stirctl start` to
+  `stirctl finish`. Propose the change to a hook of the project, for example
+  `test -e "$(git rev-parse --git-dir)/stir/item.json" || <command>`. A hook of a plugin
+  is not the project's to change: tell the user it will interfere, so they can ask its
+  author for the same skip.
+- A hook in `.claude/settings.local.json` is likely private to the user: ask before
+  turning its commands into checks of the shared `.claude/stir.json`. When they stay
+  private, advise `.claude/stir.local.json` (see below) for these checks.
+
 ## 5. Review rounds
 
 `minReviewRounds` (2 by default) and `maxReviewRounds` (3 by default). Keep the defaults
