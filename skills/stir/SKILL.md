@@ -67,9 +67,19 @@ with the tests: since step 1, that is only the work of the item.
 stirctl start <item>
 ```
 
-It creates the branch `stir/<item>`, commits, records the baseline and lists the tests.
+It first runs the start checks of the configuration (a formatter, a linter): the
+implementer cannot fix what they find in the tests. When one fails, it prints `FAILED`
+with the output and changes nothing: fix your tests and stubs, and run it again. Then it
+creates the branch `stir/<item>`, commits, records the baseline and lists the tests.
 **Keep the baseline SHA it prints**: you check the implementer's work against it, not
 against anything on disk.
+
+**After any change to the tests, run `stirctl start <item>` again before the implementer
+works on them, started fresh or resumed with SendMessage.** It commits the tests and
+records a new baseline. Without it, the gate compares the implementer's work with the old
+baseline and refuses it for your changes, telling it to restore the tests: it undoes your
+fix. A hook refuses to start an implementer when no item is in progress or the tests
+differ from the baseline; it cannot see a SendMessage, so the rule is yours to keep there.
 
 ## 5. Start the implementer
 

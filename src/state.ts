@@ -10,10 +10,13 @@ export type ItemState = {
   tests: string[];
 };
 
+export type Check = { name: string; run: string };
+
 export type Config = {
   protected: string[];
   listTests?: string;
-  checks: { name: string; run: string }[];
+  checks: Check[];
+  startChecks: Check[];
   minReviewRounds: number;
   maxReviewRounds: number;
 };
@@ -77,7 +80,7 @@ export function readConfig(cwd: string): Config {
   if (!Number.isInteger(minReviewRounds) || minReviewRounds < 1 || !Number.isInteger(maxReviewRounds) || maxReviewRounds < minReviewRounds) {
     throw new StirError(`${file}: "minReviewRounds" must be an integer of at least 1, "maxReviewRounds" one of at least "minReviewRounds"`);
   }
-  return { protected: config.protected, listTests: config.listTests, checks: config.checks ?? [], minReviewRounds, maxReviewRounds };
+  return { protected: config.protected, listTests: config.listTests, checks: config.checks ?? [], startChecks: config.startChecks ?? [], minReviewRounds, maxReviewRounds };
 }
 
 export function logHook(cwd: string, entry: Record<string, unknown>): void {

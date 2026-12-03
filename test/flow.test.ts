@@ -90,9 +90,68 @@ describe("start", () => {
     assert.equal(result.stderr, "stirctl: branch stir/demo already exists\n");
   });
 
-  test("refuses to start with nothing to commit", async () => {
-    const result = await stirctl(project(), ["start", "demo"]);
+  test("refuses to start with nothing to commit, before creating the branch", async () => {
+    const dir = project();
+    write(dir, { ".claude/stir.local.json": JSON.stringify(CONFIG) });
+    const result = await stirctl(dir, ["start", "demo"]);
     assert.equal(result.stderr, "stirctl: nothing to commit: write the tests first\n");
+    assert.equal(branch(dir), "main");
+    assert.equal(git(["branch", "--list", "stir/*"], dir), "");
+  });
+
+  describe("with start checks", () => {
+    const LINT = {
+      ...CONFIG,
+      startChecks: [
+        { name: "lint", run: "! grep -rl bad test || { echo 'lint: bad code'; exit 3; }" },
+        { name: "never", run: "echo ran > ran.txt" },
+      ],
+    };
+
+    test("runs them, then commits and records the baseline", async () => {
+      const dir = project({ ...CONFIG, startChecks: [{ name: "lint", run: "echo linted > linted.txt" }] });
+      write(dir, { "test/a.test": "a\n", "names.txt": "first\n" });
+      const result = await stirctl(dir, ["start", "demo"]);
+      assert.equal(result.code, 0, result.stdout);
+      assert.equal(git(["show", "HEAD:linted.txt"], dir), "linted\n");
+      assert.equal(readItem(dir)?.baseline, head(dir));
+    });
+
+    test("a failing check leaves the repository as it was, and start can run again", async () => {
+      const dir = project(LINT);
+      const base = head(dir);
+      write(dir, { "test/a.test": "bad\n", "names.txt": "first\n" });
+      const result = await stirctl(dir, ["start", "demo"]);
+      assert.deepEqual(result, {
+        code: 1,
+        stdout:
+          'FAILED\n\nThe check "lint" failed (`! grep -rl bad test || { echo \'lint: bad code\'; exit 3; }`, exit code 3):\n' +
+          "test/a.test\nlint: bad code\n\nNothing was committed: fix it, then run `stirctl start demo` again.\n",
+        stderr: "",
+      });
+      assert.equal(branch(dir), "main");
+      assert.equal(head(dir), base);
+      assert.equal(git(["branch", "--list", "stir/*"], dir), "");
+      assert.equal(readItem(dir), null);
+      assert.equal(exists(dir, "ran.txt"), false);
+
+      write(dir, { "test/a.test": "good\n" });
+      assert.equal((await stirctl(dir, ["start", "demo"])).code, 0);
+      assert.equal(branch(dir), "stir/demo");
+      assert.equal(readItem(dir)?.base, base);
+    });
+
+    test("again, a failing check keeps the commit and the baseline", async () => {
+      const dir = await started(LINT);
+      const before = readItem(dir);
+      write(dir, { "test/a.test": "bad\n" });
+      const result = await stirctl(dir, ["start", "demo"]);
+      assert.equal(result.code, 1);
+      assert.match(result.stdout, /^FAILED\n\nThe check "lint" failed/);
+      assert.deepEqual(readItem(dir), before);
+      assert.equal(head(dir), before?.baseline);
+      assert.equal(git(["status", "--porcelain", "test"], dir), " M test/a.test\n");
+    });
   });
 });
 

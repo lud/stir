@@ -1,5 +1,5 @@
 import { git, gitOk, lines, repoRoot, sh } from "./git.ts";
-import type { Config } from "./state.ts";
+import type { Check, Config } from "./state.ts";
 import { StirError } from "./state.ts";
 
 const TAIL = 80;
@@ -21,22 +21,29 @@ export function listTests(config: Config, cwd: string): string[] {
   return [...new Set(lines(sh(config.listTests, root).stdout).map((line) => line.trim()))];
 }
 
-export function protectedProblems(config: Config, baseline: string, cwd: string): string[] {
+export function protectedChanges(config: Config, baseline: string, cwd: string): { changed: string; untracked: string } {
   const root = repoRoot(cwd) ?? cwd;
   if (!gitOk(["cat-file", "-e", `${baseline}^{commit}`], root)) {
     throw new StirError(`baseline ${baseline} is not a commit of this repository`);
   }
   const specs = pathspecs(config);
+  return {
+    changed: git(["diff", "--name-status", baseline, "--", ...specs], root).trim(),
+    untracked: git(["ls-files", "--others", "--exclude-standard", "--", ...specs], root).trim(),
+  };
+}
+
+export function protectedProblems(config: Config, baseline: string, cwd: string): string[] {
+  const root = repoRoot(cwd) ?? cwd;
+  const { changed, untracked } = protectedChanges(config, baseline, root);
   const problems: string[] = [];
-  const changed = git(["diff", "--name-status", baseline, "--", ...specs], root).trim();
   if (changed !== "") {
-    const diff = git(["diff", baseline, "--", ...specs], root);
+    const diff = git(["diff", baseline, "--", ...pathspecs(config)], root);
     problems.push(
       `Protected files changed since the baseline ${baseline.slice(0, 12)}:\n${changed}\n\n` +
         `Restore them exactly as they were (the tests are the contract):\n${tail(diff, 200)}`,
     );
   }
-  const untracked = git(["ls-files", "--others", "--exclude-standard", "--", ...specs], root).trim();
   if (untracked !== "") {
     problems.push(`New files in protected paths, remove them:\n${untracked}`);
   }
@@ -51,9 +58,9 @@ export function testListProblems(config: Config, baselineTests: string[], cwd: s
   return [`Tests of the baseline no longer found:\n${missing.map((name) => `- ${name}`).join("\n")}`];
 }
 
-export function checkProblems(config: Config, cwd: string): string[] {
+export function checkProblems(checks: Check[], cwd: string): string[] {
   const root = repoRoot(cwd) ?? cwd;
-  for (const check of config.checks) {
+  for (const check of checks) {
     const result = sh(check.run, root);
     if (result.code !== 0) {
       return [
@@ -70,5 +77,5 @@ export function verifyAll(config: Config, baseline: string, baselineTests: strin
   if (problems.length > 0) {
     return [...problems, "The checks did not run: restore the tests first."];
   }
-  return checkProblems(config, cwd);
+  return checkProblems(config.checks, cwd);
 }

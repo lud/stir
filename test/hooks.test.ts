@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { hook, hookLog, lastDecision, project, repo, stirctl, tempDir } from "./helpers.ts";
+import { head, hook, hookLog, lastDecision, project, repo, started, stirctl, tempDir, write } from "./helpers.ts";
 
 function bash(command: string, agent_type = "stir:implementer"): object {
   return { hook_event_name: "PreToolUse", tool_name: "Bash", agent_type, agent_id: "agent-1", tool_input: { command } };
@@ -62,6 +62,69 @@ describe("guard", () => {
     assert.equal(await hook(dir, "guard", bash("git commit -m x", "")), null);
     assert.equal(await hook(dir, "guard", bash("git commit -m x", "general-purpose")), null);
     assert.equal(await hook(dir, "guard", { ...bash("git commit -m x"), tool_name: "Edit" }), null);
+  });
+});
+
+describe("launch", () => {
+  const agent = (subagent_type: string, input: object = {}) => ({
+    hook_event_name: "PreToolUse",
+    tool_name: "Agent",
+    tool_input: { description: "Implement", prompt: "Implement the item", subagent_type },
+    ...input,
+  });
+  const reason = (output: Awaited<ReturnType<typeof hook>>) => {
+    assert.equal(output?.hookSpecificOutput?.permissionDecision, "deny");
+    return output?.hookSpecificOutput?.permissionDecisionReason;
+  };
+
+  test("lets the implementer start on the recorded baseline", async () => {
+    const dir = await started();
+    write(dir, { "src/stub.txt": "stub\n" });
+    for (const type of ["stir:implementer", "implementer"]) {
+      assert.equal(await hook(dir, "launch", agent(type)), null);
+      assert.equal(lastDecision(dir), "allowed");
+    }
+  });
+
+  test("refuses the implementer when no item is in progress", async () => {
+    const dir = project();
+    assert.equal(
+      reason(await hook(dir, "launch", agent("stir:implementer"))),
+      "stir refused to start the implementer. No item is in progress: run `stirctl start <item>` first. " +
+        "It commits the tests and records the baseline the gate checks the implementer against.",
+    );
+    assert.equal(lastDecision(dir), "denied");
+  });
+
+  test("refuses the implementer when the tests changed since the baseline", async () => {
+    const dir = await started();
+    write(dir, { "test/a.test": "changed\n", "test/b.test": "new\n" });
+    assert.equal(
+      reason(await hook(dir, "launch", agent("stir:implementer"))),
+      `stir refused to start the implementer. The tests changed since the baseline ${head(dir).slice(0, 12)}:\n` +
+        "M\ttest/a.test\n??\ttest/b.test\n\n" +
+        "Run `stirctl start demo` to commit them and record a new baseline, then start the implementer. " +
+        "Without it, the gate refuses the implementer's work for your changes to the tests.",
+    );
+    assert.equal(lastDecision(dir), "denied");
+  });
+
+  test("refuses the implementer when the baseline cannot be checked", async () => {
+    const dir = await started();
+    write(dir, { ".claude/stir.json": "{}" });
+    assert.match(
+      reason(await hook(dir, "launch", agent("stir:implementer"))) ?? "",
+      /^stir refused to start the implementer\. stir could not check the baseline: .*"protected" must list at least one glob$/,
+    );
+  });
+
+  test("lets other agents and tools through", async () => {
+    const dir = project();
+    assert.equal(await hook(dir, "launch", agent("stir:reviewer")), null);
+    assert.equal(await hook(dir, "launch", agent("general-purpose")), null);
+    assert.equal(await hook(dir, "launch", { ...agent("stir:implementer"), tool_name: "Bash" }), null);
+    assert.equal(await hook(dir, "launch", { hook_event_name: "PreToolUse", tool_name: "Agent" }), null);
+    assert.deepEqual(hookLog(dir), []);
   });
 });
 

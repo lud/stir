@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Set up the stir flow in the current project with the user. Checks the prerequisites (git, Node, the excuse skill), then writes `.claude/stir.json`, the stir configuration: the protected test paths, the command listing the tests, the checks the implementer's work must pass, the review rounds. Use when the user asks to set up or configure stir, or when stir says it is not set up.
+description: Set up the stir flow in the current project with the user. Checks the prerequisites (git, Node, the excuse skill), then writes `.claude/stir.json`, the stir configuration: the protected test paths, the command listing the tests, the checks the tests must pass before the implementer starts, the checks the implementer's work must pass, the review rounds. Use when the user asks to set up or configure stir, or when stir says it is not set up.
 allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/stirctl:*)
 ---
 
@@ -114,12 +114,29 @@ files half written. For each one:
   turning its commands into checks of the shared `.claude/stir.json`. When they stay
   private, advise `.claude/stir.local.json` (see below) for these checks.
 
-## 5. Review rounds
+## 5. Start checks
+
+The commands `stirctl start` runs before it commits the tests, in order, each run with
+`sh -c` from the root of the repository: `startChecks`, the same shape as `checks`. The
+first that fails stops `start` with its output, and nothing is committed. They catch what
+the orchestrator leaves in the tests and the implementer cannot fix, the tests being
+protected: an unformatted test file, a construct the linter rejects.
+
+- Propose the checks of section 4 that look at the test files without running them: the
+  formatter in check mode, the linter. A check that covers the test files and fails on
+  them fails every `FINISHED`, whatever the implementer does: the start checks stop that
+  before the implementer starts.
+- Not the tests: they fail on purpose when `start` runs, the code not being written yet.
+  Not a check that compiles the project with warnings as errors either, when the stubs
+  leave warnings (unused arguments).
+- None is fine: `startChecks` is optional.
+
+## 6. Review rounds
 
 `minReviewRounds` (2 by default) and `maxReviewRounds` (5 by default). Keep the defaults
 unless the user wants others.
 
-## 6. Write and try
+## 7. Write and try
 
 Write `.claude/stir.json`, for example:
 
@@ -131,6 +148,9 @@ Write `.claude/stir.json`, for example:
     {"name": "tests and coverage", "run": "excuse check --run-coverage"},
     {"name": "lint", "run": "npx eslint ."}
   ],
+  "startChecks": [
+    {"name": "lint", "run": "npx eslint ."}
+  ],
   "minReviewRounds": 2,
   "maxReviewRounds": 5
 }
@@ -140,8 +160,9 @@ Then:
 
 1. Run `${CLAUDE_PLUGIN_ROOT}/bin/stirctl config`: it reads the file back, or says what is
    wrong in it.
-2. Run each check once and tell the user whether it passes on the code as it is: a check
-   that fails now will fail every `FINISHED`, whatever the implementer does.
+2. Run each check and start check once and tell the user whether it passes on the code
+   as it is: a check that fails now will fail every `FINISHED`, whatever the implementer
+   does, and a start check that fails now will stop every `stirctl start`.
 3. For teammates to get stir, the plugin is enabled at project scope: `enabledPlugins` in
    the committed `.claude/settings.json`, with the plugin's ID as `/plugin` shows it
    (`stir@<marketplace>`). Not needed when the user loads it with `--plugin-dir`.

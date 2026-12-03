@@ -1,6 +1,6 @@
 import type { Io } from "./io.ts";
 import { logHook, readConfig, readCounter, readItem, writeCounter } from "./state.ts";
-import { protectedProblems, testListProblems, verifyAll } from "./verify.ts";
+import { protectedChanges, protectedProblems, testListProblems, verifyAll } from "./verify.ts";
 
 const MAX_BLOCKS = 20;
 const MAX_BLOCKED_REFUSALS = 3;
@@ -12,7 +12,7 @@ type HookInput = {
   agent_id?: string;
   agent_type?: string;
   tool_name?: string;
-  tool_input?: { message?: unknown };
+  tool_input?: { message?: unknown; subagent_type?: unknown };
   last_assistant_message?: unknown;
   cwd?: string;
   [key: string]: unknown;
@@ -178,6 +178,41 @@ export async function gate(io: Io): Promise<void> {
         "If this is not caused by your work, hand back a report starting with BLOCKED that quotes this error.",
     );
   }
+}
+
+function launchProblem(cwd: string): string | null {
+  const item = readItem(cwd);
+  if (item === null) {
+    return "No item is in progress: run `stirctl start <item>` first. It commits the tests and records the baseline the gate checks the implementer against.";
+  }
+  const { changed, untracked } = protectedChanges(readConfig(cwd), item.baseline, cwd);
+  const files = [changed, untracked.split("\n").filter(Boolean).map((file) => `??\t${file}`).join("\n")].filter(Boolean).join("\n");
+  if (files === "") return null;
+  return (
+    `The tests changed since the baseline ${item.baseline.slice(0, 12)}:\n${files}\n\n` +
+    `Run \`stirctl start ${item.item}\` to commit them and record a new baseline, then start the implementer. ` +
+    "Without it, the gate refuses the implementer's work for your changes to the tests."
+  );
+}
+
+export async function launch(io: Io): Promise<void> {
+  const input = await readInput(io);
+  const cwd = hookCwd(input, io);
+  if (input.tool_name !== "Agent" || !IMPLEMENTER.test(String(input.tool_input?.subagent_type ?? ""))) return;
+  const decide = (decision: string, detail?: string) =>
+    logHook(cwd, { tag: "launch", decision, detail, env: environment(), input });
+  let problem: string | null;
+  try {
+    problem = launchProblem(cwd);
+  } catch (error) {
+    problem = `stir could not check the baseline: ${error instanceof Error ? error.message : String(error)}`;
+  }
+  if (problem === null) {
+    decide("allowed");
+    return;
+  }
+  decide("denied", problem);
+  deny(io, `stir refused to start the implementer. ${problem}`);
 }
 
 const GUARDED = /^(stir:)?(implementer|reviewer)$/;

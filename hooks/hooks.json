@@ -6,6 +6,10 @@
         "hooks": [{ "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/bin/stirctl gate", "timeout": 900 }]
       },
       {
+        "matcher": "Agent",
+        "hooks": [{ "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/bin/stirctl launch" }]
+      },
+      {
         "matcher": "Bash",
         "hooks": [{ "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/bin/stirctl guard" }]
       }

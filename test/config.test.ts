@@ -9,6 +9,7 @@ const FULL = {
     { name: "tests", run: "node --test" },
     { name: "types", run: "tsc --noEmit" },
   ],
+  startChecks: [{ name: "format", run: "prettier --check test" }],
   minReviewRounds: 1,
   maxReviewRounds: 4,
 };
@@ -22,6 +23,8 @@ describe("config", () => {
         "- Read from: `.claude/stir.json`",
         "- Protected paths (the tests): `test/**`, `fixtures/**`",
         "- Command listing the tests: `node --test --list`",
+        "- Checks `stirctl start` runs before it commits the tests, in order:",
+        "  - format: `prettier --check test`",
         "- Checks a FINISHED must pass, in order:",
         "  - tests: `node --test`",
         "  - types: `tsc --noEmit`",
@@ -34,6 +37,7 @@ describe("config", () => {
   test("shows the defaults of a minimal configuration", async () => {
     const result = await stirctl(project({ protected: ["test/**"] }), ["config"]);
     assert.match(result.stdout, /- Command listing the tests: \(none\)\n/);
+    assert.match(result.stdout, /- Checks `stirctl start` runs before it commits the tests, in order:\n {2}\(none\)\n/);
     assert.match(result.stdout, /- Checks a FINISHED must pass, in order:\n {2}\(none\)\n/);
     assert.match(result.stdout, /- Review rounds: at least 2, at most 5\n$/);
   });
@@ -50,6 +54,7 @@ describe("config", () => {
     assert.equal((await stirctl(dir, ["config", "maxReviewRounds"])).stdout, "4\n");
     assert.equal((await stirctl(dir, ["config", "listTests"])).stdout, "node --test --list\n");
     assert.equal((await stirctl(dir, ["config", "protected"])).stdout, '["test/**","fixtures/**"]\n');
+    assert.equal((await stirctl(dir, ["config", "startChecks"])).stdout, '[{"name":"format","run":"prettier --check test"}]\n');
     assert.equal((await stirctl(project({ protected: ["test/**"] }), ["config", "minReviewRounds"])).stdout, "2\n");
   });
 
