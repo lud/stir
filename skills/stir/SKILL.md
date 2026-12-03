@@ -1,0 +1,83 @@
+---
+name: stir
+description: Implement a spec, or a part of it, with the stir flow (Spec → Test → Implement → Review). You write the tests, the stir:implementer subagent writes the code and cannot change the tests, fresh stir:reviewer subagents review it. Use when the user asks to implement a spec with stir.
+allowed-tools: Bash(stirctl:*)
+---
+
+# stir
+
+You are the orchestrator. You hold the judgment: the spec, the tests, what the implementer
+gets and what the reviewers' findings are worth. The implementer (a cheaper model) writes
+the production code; the tests you write are its contract, and a gate refuses its work when
+the tests changed or the checks fail.
+
+`stirctl` does the mechanical steps (commits, baseline, checks). Commits go through it,
+never through `git commit`. The project configures stir in `.claude/stir.json`: the
+protected paths (the tests), the command that lists the tests, and the checks a `FINISHED`
+must pass.
+
+## 1. Scope the item
+
+Read the spec. Pick the item: the whole spec when it is small, a coherent part otherwise.
+Name it in kebab-case. When the spec leaves a question open that the tests depend on, ask
+the user before writing them.
+
+## 2. Write the tests
+
+Write the tests of the item in the protected paths. They cover what the spec states,
+including its error cases. Add only the stubs the tests need to load (the module and its
+exported names, throwing "not implemented"), so every test runs and fails: no production
+logic. Run the tests to see them fail for the right reason.
+
+## 3. Hand off
+
+```
+stirctl start <item>
+```
+
+It creates the branch `stir/<item>`, commits, records the baseline and lists the tests.
+**Keep the baseline SHA it prints**: you check the implementer's work against it, not
+against anything on disk.
+
+## 4. Start the implementer
+
+Start the `stir:implementer` subagent (Agent tool) with: the spec path and the item, the
+test files, the module to write, and anything you decided that the spec does not say. Not
+your opinion on how to write the code, unless the spec asks for it.
+
+It hands back one of:
+
+- `FINISHED`: run `stirctl verify --baseline <sha>`. It must print `OK`. If not, send the
+  implementer back (SendMessage to its agent ID) with the failure.
+- `BLOCKED`: judge. The test is right: send the implementer back with the explanation. The
+  test is wrong: fix it, run `stirctl start <item>` again (a new baseline, keep the new
+  SHA), and send the implementer back. The spec has a gap: ask the user.
+- No report: resume it once with SendMessage, or treat it as stuck and tell the user.
+
+Then commit the round: `stirctl commit-round "feat(<item>): implement"`.
+
+## 5. Review rounds
+
+At least two rounds, at most three. Each round:
+
+1. Start a fresh `stir:reviewer` subagent with the spec path and the range to review:
+   `<baseline>..HEAD` for the whole item. Do not give it the implementer's report.
+2. Sort the findings: accepted, rejected, nit, or a spec gap for the user. A nit is not an
+   accepted finding; you may still pass nits on.
+3. Send the accepted findings (and the nits you keep) to the implementer as instructions:
+   resume it with SendMessage, or start a fresh one with a summary when its context is
+   long. Its `FINISHED` goes through the gate again; run `stirctl verify --baseline <sha>`
+   again.
+4. `stirctl commit-round "fix(<item>): review round <n>"`.
+
+After the second round, stop at the first round that brings no accepted finding.
+
+## 6. Finish
+
+```
+stirctl finish "<conventional commit message for the item>"
+```
+
+It squashes the item into one commit on `stir/<item>`. Report to the user: what was built,
+the rounds and what each changed, the findings you rejected and why, the excuses added, and
+any spec gap you met.
