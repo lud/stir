@@ -12,7 +12,18 @@ work before it hands back, and fresh reviewers review it. The project tells stir
 tests are and what the gate checks, in `.claude/stir.json`.
 
 Set it up with the user: propose from what you find in the project, ask, and write only
-what the user agreed to. The configuration now:
+what the user agreed to. Look through the project before asking, then ask:
+
+- Each question names what you found: the file, the command, its output. The user answers
+  from the question alone.
+- One decision per question. The options are concrete values (the globs, the commands),
+  your recommendation first, each with what it changes for the implementer or the user.
+- Ask independent questions together. Ask a question that depends on another answer once
+  you have that answer.
+- Settings with a default (the review rounds) are not questions: state them in the
+  summary, the user changes them if they want.
+
+The configuration now:
 
 !`${CLAUDE_PLUGIN_ROOT}/bin/stirctl config`
 
@@ -24,7 +35,9 @@ what the user agreed to. The configuration now:
   `npx skills add lud/excuse-cli`. The usual check of stir is `excuse check
   --run-coverage`: the tests are green and every uncovered line is excused. The skill
   installs the `excuse` binary (its `install.md`) and sets up a project for it. stir can do
-  without `excuse`, with a check that only runs the tests.
+  without `excuse`, with a check that only runs the tests. When the project has no
+  `test-excuses.txt`, ask whether to set up `excuse` now (recommended) or check the tests
+  only, and name the coverage tool the setup would add.
 
 ## 2. Protected paths
 
@@ -33,6 +46,16 @@ The globs of the files the implementer must not change: the tests, and what they
 (`test/`, `tests/`, `spec/`, `__tests__/`, `*_test.exs`, `src/**/tests.rs`, ...) and
 propose them. The gate compares them with the commit of the tests, so a glob too narrow
 lets the implementer edit a test, and a glob too wide forbids it to write code it needs.
+
+The excuse file (`test-excuses.txt`) and the coverage configuration (`coveralls.json`,
+the coverage section of `pyproject.toml`, ...) stay out of the protected paths, even
+though they decide whether the coverage check passes. The implementer edits them by design:
+it excuses code that must exist and no test can reach, and updates the excuses its own
+changes move or make stale. Protected, a stale excuse would fail the coverage check with
+no way for the implementer to fix it. The orchestrator holds it to account instead: it
+checks every excuse and coverage setting the implementer changed, and the reviewers see
+them in the diff they review. When the user or a note asks to protect these files,
+explain this.
 
 ## 3. The command listing the tests
 
@@ -58,10 +81,18 @@ otherwise prints what the implementer must fix.
   `test-excuses.txt` with a `coverage_command` (the `excuse` skill sets it up), otherwise
   the test command. Its output must show the failing tests: with `excuse`, the coverage
   command writes the test results on stderr.
+  When `excuse` is new to the project, the existing code likely has uncovered lines, and
+  the check fails before the implementer writes anything. Show the user what `excuse
+  check` reports and ask: excuse them all now with one reason (a baseline to clear later),
+  sort them now (test, remove or excuse each), or check the tests only until they are
+  cleared.
 - Then what the project runs before a commit: a formatter in check mode, a linter, a type
   checker, a task of the project (`mix libdev.check`, `just check`, ...). Look in the CI
   configuration, `justfile`, `Makefile`, `package.json` scripts and `mix.exs` aliases, and
-  propose them. Ask the user for others.
+  propose them. A project task that also runs the tests runs them twice: propose its steps
+  without the tests, as separate checks so a failure names its check. Slow checks (type
+  checker, security scan) can stay with CI, for faster handbacks: offer it. Ask the user
+  for others.
 - A check must not write into the protected paths: a formatter that rewrites the tests
   makes the gate refuse every handback. Prefer check modes (`mix format
   --check-formatted`, `cargo fmt --check`).

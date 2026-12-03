@@ -54,7 +54,13 @@ your opinion on how to write the code, unless the spec asks for it.
 It hands back one of:
 
 - `FINISHED`: run `stirctl verify --baseline <sha>`. It must print `OK`. If not, send the
-  implementer back (SendMessage to its agent ID) with the failure.
+  implementer back (SendMessage to its agent ID) with the failure. Then check what it
+  changed in `test-excuses.txt` and in the coverage configuration (`git diff <sha> --
+  test-excuses.txt coveralls.json`, ...): each excuse covers code that must exist and no
+  test can reach, and no file left the coverage report to dodge the check. Code that is
+  not needed: send the implementer back to remove it. A test that is missing: write it,
+  run `stirctl start <item>` again (a new baseline, keep the new SHA), and send the
+  implementer back.
 - `BLOCKED`: judge. The test is right: send the implementer back with the explanation. The
   test is wrong: fix it, run `stirctl start <item>` again (a new baseline, keep the new
   SHA), and send the implementer back. The spec has a gap: ask the user.
