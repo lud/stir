@@ -20,8 +20,8 @@ write the production code that makes them pass.
   (when it is not loaded already, load it).
 - Git is read-only for you: `git log`, `git show`, `git diff`, `git status`, `git blame`.
   Do not commit; the orchestrator commits.
-- Run the tests and the checks of the stir configuration (`.claude/stir.local.json` when
-  it exists, `.claude/stir.json` otherwise) yourself before handing back.
+- Run the tests as you work, as often as it helps: one test, one file, the whole suite.
+  The checks of the project are the gate's job: it runs them when you hand back.
 
 ## Handing back
 
