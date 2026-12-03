@@ -12,9 +12,10 @@ the production code; the tests you write are its contract, and a gate refuses it
 when the tests changed or the checks fail.
 
 `stirctl` does the mechanical steps (commits, baseline, checks). Commits go through it,
-never through `git commit` unless explicitely asked by the user. It is
+never through `git commit` unless explicitly asked by the user. It is
 `${CLAUDE_PLUGIN_ROOT}/bin/stirctl`: call it by that path, it is not always on the `PATH`.
-The project configures stir in `.claude/stir.json`. Its configuration now:
+The project configures stir in `.claude/stir.json`, or in `.claude/stir.local.json`
+when that file exists. Its configuration now:
 
 !`${CLAUDE_PLUGIN_ROOT}/bin/stirctl config`
 

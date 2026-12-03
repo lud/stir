@@ -99,4 +99,10 @@ Then:
    (`stir@<marketplace>`). Not needed when the user loads it with `--plugin-dir`.
 4. Tell the user to commit `.claude/stir.json`; do not commit it yourself unless asked.
 
+A user who wants other settings than the team's (other checks, more review rounds) writes
+`.claude/stir.local.json`: when it exists, stir reads it instead of `.claude/stir.json`,
+entirely (no merge). It stays out of git: in the global gitignore
+(`**/.claude/stir.local.json`) or the project's `.gitignore`; `stirctl` never commits it
+either way.
+
 Close with how to start: `/stir:stir <path of a spec>`.

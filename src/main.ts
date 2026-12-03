@@ -2,6 +2,7 @@ import { git, gitOk, GitError, repoRoot } from "./git.ts";
 import { gate, guard, log, stopReminder } from "./hooks.ts";
 import { clearItem, configFile, readConfig, readItem, StirError, writeItem } from "./state.ts";
 import { existsSync } from "node:fs";
+import { relative } from "node:path";
 import { listTests, verifyAll } from "./verify.ts";
 
 const USAGE = `Usage: stirctl <command>
@@ -26,7 +27,7 @@ function requireRoot(): string {
 }
 
 function staged(root: string): boolean {
-  git(["add", "-A"], root);
+  git(["add", "-A", "--", ".", ":(exclude).claude/stir.local.json"], root);
   return !gitOk(["diff", "--cached", "--quiet"], root);
 }
 
@@ -127,9 +128,11 @@ function config(args: string[]): void {
     console.log(typeof value === "string" || typeof value === "number" ? String(value) : JSON.stringify(value));
     return;
   }
+  const file = relative(root, configFile(root));
   const checks = values.checks.map((check) => `  - ${check.name}: \`${check.run}\``).join("\n") || "  (none)";
   console.log(
     [
+      `- Read from: \`${file}\``,
       `- Protected paths (the tests): ${values.protected.map((glob) => `\`${glob}\``).join(", ")}`,
       `- Command listing the tests: ${values.listTests ? `\`${values.listTests}\`` : "(none)"}`,
       `- Checks a FINISHED must pass, in order:\n${checks}`,

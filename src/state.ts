@@ -23,7 +23,8 @@ export const DEFAULTS = { minReviewRounds: 2, maxReviewRounds: 3 };
 export function configFile(cwd: string): string {
   const root = repoRoot(cwd);
   if (root === null) throw new StirError("not in a git repository");
-  return join(root, ".claude", "stir.json");
+  const local = join(root, ".claude", "stir.local.json");
+  return existsSync(local) ? local : join(root, ".claude", "stir.json");
 }
 
 export class StirError extends Error {}

@@ -12,7 +12,7 @@ write the production code that makes them pass.
 ## Rules
 
 - The tests are the contract. You cannot change, add, move or delete files in the
-  protected paths (listed in `.claude/stir.json`), nor skip or disable a test. A gate
+  protected paths (listed in the stir configuration), nor skip or disable a test. A gate
   checks this when you hand back, against a commit you cannot change.
 - Write the least code that makes the tests pass and follows the spec. Code that no test
   reaches is a problem: remove it, or, when it must exist and no test can reach it, excuse
@@ -20,7 +20,8 @@ write the production code that makes them pass.
   (when it is not loaded already, load it).
 - Git is read-only for you: `git log`, `git show`, `git diff`, `git status`, `git blame`.
   Do not commit; the orchestrator commits.
-- Run the tests and the checks of `.claude/stir.json` yourself before handing back.
+- Run the tests and the checks of the stir configuration (`.claude/stir.local.json` when
+  it exists, `.claude/stir.json` otherwise) yourself before handing back.
 
 ## Handing back
 
