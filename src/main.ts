@@ -1,5 +1,5 @@
 import { git, gitOk, GitError, repoRoot } from "./git.ts";
-import { gate, log, stopReminder } from "./hooks.ts";
+import { gate, guard, log, stopReminder } from "./hooks.ts";
 import { clearItem, readConfig, readItem, StirError, writeItem } from "./state.ts";
 import { listTests, verifyAll } from "./verify.ts";
 
@@ -14,6 +14,7 @@ const USAGE = `Usage: stirctl <command>
 Hooks (read the hook input on stdin):
   gate                         PreToolUse on SubagentHandback
   stop-reminder                SubagentStop of the implementer
+  guard                        PreToolUse on Bash: read-only git for the subagents
   log --tag <tag>              Append the hook input to the log`;
 
 function requireRoot(): string {
@@ -138,6 +139,9 @@ async function main(argv: string[]): Promise<number> {
       return 0;
     case "stop-reminder":
       await stopReminder();
+      return 0;
+    case "guard":
+      await guard();
       return 0;
     case "log":
       await log(args[args.indexOf("--tag") + 1] ?? "untagged");

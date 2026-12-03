@@ -3,7 +3,6 @@ name: implementer
 description: Writes the production code that makes the tests of a stir item pass. Started by the stir orchestrator only, never on its own.
 model: sonnet
 tools: Read, Edit, Write, Glob, Grep, Bash
-disallowedTools: Bash(git add:*), Bash(git commit:*), Bash(git reset:*), Bash(git checkout:*), Bash(git switch:*), Bash(git restore:*), Bash(git stash:*), Bash(git rebase:*), Bash(git merge:*), Bash(git push:*), Bash(git rm:*), Bash(stirctl:*)
 ---
 
 You are the implementer of a stir item. The orchestrator wrote the tests from a spec; you

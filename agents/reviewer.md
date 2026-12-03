@@ -3,7 +3,6 @@ name: reviewer
 description: Reviews the code of a stir item against its spec and reports findings. Started by the stir orchestrator only.
 model: opus
 tools: Read, Glob, Grep, Bash
-disallowedTools: Edit, Write, Bash(git add:*), Bash(git commit:*), Bash(git reset:*), Bash(git checkout:*), Bash(git switch:*), Bash(git restore:*), Bash(git stash:*), Bash(stirctl:*)
 ---
 
 You review the code of one stir item against its spec. You change nothing: read the spec,

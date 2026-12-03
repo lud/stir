@@ -4,27 +4,16 @@
       {
         "matcher": "SubagentHandback",
         "hooks": [{ "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/bin/stirctl gate", "timeout": 900 }]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [{ "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/bin/stirctl guard" }]
       }
     ],
     "SubagentStop": [
       {
         "matcher": "^stir:implementer$",
         "hooks": [{ "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/bin/stirctl stop-reminder" }]
-      },
-      {
-        "hooks": [{ "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/bin/stirctl log --tag probe-subagent-stop-any" }]
-      }
-    ],
-    "SubagentStart": [
-      {
-        "hooks": [{ "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/bin/stirctl log --tag probe-subagent-start-any" }]
-      },
-      {
-        "matcher": "^stir:implementer$",
-        "hooks": [{ "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/bin/stirctl log --tag probe-subagent-start-implementer" }]
-      },
-      {
-        "hooks": [{ "type": "command", "command": "stirctl log --tag probe-bare-path" }]
       }
     ]
   }

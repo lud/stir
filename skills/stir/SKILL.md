@@ -1,7 +1,7 @@
 ---
 name: stir
 description: Implement a spec, or a part of it, with the stir flow (Spec → Test → Implement → Review). You write the tests, the stir:implementer subagent writes the code and cannot change the tests, fresh stir:reviewer subagents review it. Use when the user asks to implement a spec with stir.
-allowed-tools: Bash(stirctl:*)
+allowed-tools: Bash(stirctl:*), Bash(${CLAUDE_PLUGIN_ROOT}/bin/stirctl:*)
 ---
 
 # stir
@@ -12,7 +12,8 @@ the production code; the tests you write are its contract, and a gate refuses it
 the tests changed or the checks fail.
 
 `stirctl` does the mechanical steps (commits, baseline, checks). Commits go through it,
-never through `git commit`. The project configures stir in `.claude/stir.json`: the
+never through `git commit`. It is `${CLAUDE_PLUGIN_ROOT}/bin/stirctl`: call it by that path,
+it is not always on the `PATH`. The project configures stir in `.claude/stir.json`: the
 protected paths (the tests), the command that lists the tests, and the checks a `FINISHED`
 must pass.
 

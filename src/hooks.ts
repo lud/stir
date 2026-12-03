@@ -131,6 +131,26 @@ export async function gate(): Promise<void> {
   }
 }
 
+const GUARDED = /^(stir:)?(implementer|reviewer)$/;
+const GIT_WRITE =
+  /\bgit\s+(?:-[Cc]\s+\S+\s+|-\S+\s+)*(add|commit|reset|checkout|switch|restore|stash|rebase|merge|push|pull|rm|mv|cherry-pick|revert|update-ref|tag|clean|am|apply|worktree|branch\s+-[dDmMcC])\b/;
+const STIRCTL = /\bstirctl\b/;
+
+export async function guard(): Promise<void> {
+  const input = await readInput();
+  const cwd = hookCwd(input);
+  if (input.tool_name !== "Bash" || !GUARDED.test(input.agent_type ?? "")) return;
+  const command = String((input.tool_input as { command?: unknown } | undefined)?.command ?? "");
+  const reason = GIT_WRITE.test(command)
+    ? "Git is read-only for you (log, show, diff, status, blame): the orchestrator commits."
+    : STIRCTL.test(command)
+      ? "stirctl belongs to the orchestrator."
+      : null;
+  if (reason === null) return;
+  logHook(cwd, { tag: "guard", decision: "denied", command, agent_type: input.agent_type });
+  deny(`stir refused this command. ${reason}`);
+}
+
 export async function stopReminder(): Promise<void> {
   const input = await readInput();
   const cwd = hookCwd(input);
