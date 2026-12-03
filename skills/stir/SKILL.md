@@ -107,7 +107,9 @@ At least !`${CLAUDE_PLUGIN_ROOT}/bin/stirctl config minReviewRounds` rounds, at 
    again.
 5. `stirctl commit-round "fix(<item>): review round <n>"`.
 
-Once the minimum is reached, stop at the first round that brings no accepted finding.
+Once the minimum is reached, stop at the first round that brings no accepted finding. A
+round that brings only nits is such a round: stop there, the maximum is a cap, not a
+target.
 
 ## 6. Finish
 

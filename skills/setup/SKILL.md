@@ -116,7 +116,7 @@ files half written. For each one:
 
 ## 5. Review rounds
 
-`minReviewRounds` (2 by default) and `maxReviewRounds` (3 by default). Keep the defaults
+`minReviewRounds` (2 by default) and `maxReviewRounds` (5 by default). Keep the defaults
 unless the user wants others.
 
 ## 6. Write and try
@@ -132,7 +132,7 @@ Write `.claude/stir.json`, for example:
     {"name": "lint", "run": "npx eslint ."}
   ],
   "minReviewRounds": 2,
-  "maxReviewRounds": 3
+  "maxReviewRounds": 5
 }
 ```
 

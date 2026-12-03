@@ -18,7 +18,7 @@ export type Config = {
   maxReviewRounds: number;
 };
 
-export const DEFAULTS = { minReviewRounds: 2, maxReviewRounds: 3 };
+export const DEFAULTS = { minReviewRounds: 2, maxReviewRounds: 5 };
 
 export function configFile(cwd: string): string {
   const root = repoRoot(cwd);

@@ -35,7 +35,7 @@ describe("config", () => {
     const result = await stirctl(project({ protected: ["test/**"] }), ["config"]);
     assert.match(result.stdout, /- Command listing the tests: \(none\)\n/);
     assert.match(result.stdout, /- Checks a FINISHED must pass, in order:\n {2}\(none\)\n/);
-    assert.match(result.stdout, /- Review rounds: at least 2, at most 3\n$/);
+    assert.match(result.stdout, /- Review rounds: at least 2, at most 5\n$/);
   });
 
   test("prefers stir.local.json", async () => {
