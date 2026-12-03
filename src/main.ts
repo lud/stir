@@ -64,7 +64,7 @@ function start(args: string[]): void {
   const baseline = git(["rev-parse", "HEAD"], root).trim();
   const tests = listTests(config, root);
   writeItem(root, { item, branch, base, baseline, tests });
-  console.log(`item: ${item}\nbranch: ${branch}\nbase: ${base}\nbaseline: ${baseline}\ntests listed: ${config.listTests ? tests.length : "n/a (no command listing the tests is configured)"}`);
+  console.log(`item: ${item}\nbranch: ${branch}\nbase: ${base}\nbaseline: ${baseline}\ntests listed: ${config.listTests ? tests.length : "not available"}`);
   console.log(`\nKeep the baseline: check every FINISHED with \`stirctl verify --baseline ${baseline}\`.`);
   console.log(`Reviewers review the whole item, tests included: \`${base.slice(0, 12)}..HEAD\`.`);
 }
