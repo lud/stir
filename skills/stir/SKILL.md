@@ -22,11 +22,6 @@ when that file exists. Its configuration now:
 When a check runs `excuse` (a `test-excuses.txt` file in the project), load the `excuse`
 skill: it says how the tool works and how to fix what `excuse check` reports.
 
-Run the subagents in the foreground and wait for their report. Ending your turn while the
-implementer works runs the project's `Stop` hooks on a tree that is red by design: your
-tests failing, its files half written. Their complaints are not yours to fix, and fixing
-anything would collide with its work.
-
 ## 1. Scope the item
 
 Read the spec. Pick the item: the whole spec when it is small, a coherent part otherwise.
@@ -69,8 +64,7 @@ against anything on disk.
 
 ## 4. Start the implementer
 
-Start the `stir:implementer` subagent (Agent tool, in the foreground:
-`run_in_background: false`) with: the spec path and the item, the
+Start the `stir:implementer` subagent (Agent tool) with: the spec path and the item, the
 test files, the module to write, and anything you decided that the spec does not say. Not
 your opinion on how to write the code, unless the spec asks for it.
 
@@ -99,7 +93,7 @@ Then commit the round: `stirctl commit-round "feat(<item>): implement"`.
 At least !`${CLAUDE_PLUGIN_ROOT}/bin/stirctl config minReviewRounds` rounds, at most
 !`${CLAUDE_PLUGIN_ROOT}/bin/stirctl config maxReviewRounds`. Each round:
 
-1. Start a fresh `stir:reviewer` subagent, in the foreground, with the spec path and the range to review:
+1. Start a fresh `stir:reviewer` subagent with the spec path and the range to review:
    `<base>..HEAD` for the whole item, tests included (`stirctl start` prints the base).
    Do not give it the implementer's report.
 2. Sort the findings: accepted, rejected, nit, or a spec gap for the user. A nit is not an
