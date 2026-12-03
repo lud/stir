@@ -1,3 +1,4 @@
+import type { Io } from "./io.ts";
 import { logHook, readConfig, readCounter, readItem, writeCounter } from "./state.ts";
 import { protectedProblems, testListProblems, verifyAll } from "./verify.ts";
 
@@ -32,15 +33,15 @@ BLOCKED
 <why the test is wrong, or contradicts another test or the spec>
 <what was tried>`;
 
-async function readInput(): Promise<HookInput> {
+async function readInput(io: Io): Promise<HookInput> {
   const chunks: Buffer[] = [];
-  for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
+  for await (const chunk of io.stdin) chunks.push(Buffer.from(chunk));
   const text = Buffer.concat(chunks).toString("utf8");
   return text.trim() === "" ? {} : (JSON.parse(text) as HookInput);
 }
 
-function hookCwd(input: HookInput): string {
-  return typeof input.cwd === "string" ? input.cwd : process.cwd();
+function hookCwd(input: HookInput, io: Io): string {
+  return typeof input.cwd === "string" ? input.cwd : io.cwd;
 }
 
 function environment(): Record<string, string | undefined> {
@@ -52,20 +53,20 @@ function environment(): Record<string, string | undefined> {
   };
 }
 
-function deny(reason: string): void {
-  process.stdout.write(
+function deny(io: Io, reason: string): void {
+  io.stdout.write(
     JSON.stringify({
       hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason },
     }),
   );
 }
 
-export async function log(tag: string): Promise<void> {
-  const input = await readInput();
-  logHook(hookCwd(input), { tag, env: environment(), input });
+export async function log(io: Io, tag: string): Promise<void> {
+  const input = await readInput(io);
+  logHook(hookCwd(input, io), { tag, env: environment(), input });
 }
 
-function blockedGate(cwd: string, input: HookInput, decide: (decision: string, detail?: string) => void): void {
+function blockedGate(io: Io, cwd: string, input: HookInput, decide: (decision: string, detail?: string) => void): void {
   try {
     const item = readItem(cwd);
     if (item === null) {
@@ -85,7 +86,7 @@ function blockedGate(cwd: string, input: HookInput, decide: (decision: string, d
     const refusals = readCounter(cwd, agentId, "blocked-refusals") + 1;
     if (refusals > MAX_BLOCKED_REFUSALS) {
       decide("allowed: BLOCKED with the tests changed, refusal limit reached", problems.join("\n\n"));
-      process.stdout.write(
+      io.stdout.write(
         JSON.stringify({
           systemMessage:
             "stir: a BLOCKED report was let through with the protected paths changed: " +
@@ -97,6 +98,7 @@ function blockedGate(cwd: string, input: HookInput, decide: (decision: string, d
     writeCounter(cwd, agentId, "blocked-refusals", refusals);
     decide(`denied: BLOCKED with the tests changed (${refusals}/${MAX_BLOCKED_REFUSALS})`, problems.join("\n\n"));
     deny(
+      io,
       `stir refused your BLOCKED report (refusal ${refusals} of ${MAX_BLOCKED_REFUSALS}): ` +
         "the tests must be as the baseline left them when you hand back, BLOCKED included.\n\n" +
         problems.join("\n\n") +
@@ -107,9 +109,9 @@ function blockedGate(cwd: string, input: HookInput, decide: (decision: string, d
   }
 }
 
-export async function gate(): Promise<void> {
-  const input = await readInput();
-  const cwd = hookCwd(input);
+export async function gate(io: Io): Promise<void> {
+  const input = await readInput(io);
+  const cwd = hookCwd(input, io);
   const decide = (decision: string, detail?: string) =>
     logHook(cwd, { tag: "gate", decision, detail, env: environment(), input });
 
@@ -121,12 +123,12 @@ export async function gate(): Promise<void> {
   const marker = message.split("\n")[0].trimEnd();
 
   if (marker === "BLOCKED") {
-    blockedGate(cwd, input, decide);
+    blockedGate(io, cwd, input, decide);
     return;
   }
   if (marker !== "FINISHED") {
     decide("denied: no marker");
-    deny(`stir refused your report: its first line is not a marker.\n\n${CONTRACT}`);
+    deny(io, `stir refused your report: its first line is not a marker.\n\n${CONTRACT}`);
     return;
   }
 
@@ -135,6 +137,7 @@ export async function gate(): Promise<void> {
     if (item === null) {
       decide("denied: no baseline");
       deny(
+      io,
         "stir refused your FINISHED report: no baseline is recorded for this work, so the gate cannot check it. " +
           "Hand back a report starting with BLOCKED that says so.",
       );
@@ -150,7 +153,7 @@ export async function gate(): Promise<void> {
     const blocks = readCounter(cwd, agentId, "blocks") + 1;
     if (blocks > MAX_BLOCKS) {
       decide("allowed: refusal limit reached", problems.join("\n\n"));
-      process.stdout.write(
+      io.stdout.write(
         JSON.stringify({
           systemMessage: `stir: a FINISHED report was let through after ${MAX_BLOCKS} refusals; the checks still fail.`,
         }),
@@ -160,6 +163,7 @@ export async function gate(): Promise<void> {
     writeCounter(cwd, agentId, "blocks", blocks);
     decide(`denied: checks failed (${blocks}/${MAX_BLOCKS})`, problems.join("\n\n"));
     deny(
+      io,
       `stir refused your FINISHED report (refusal ${blocks} of ${MAX_BLOCKS}): the checks failed.\n\n` +
         problems.join("\n\n") +
         "\n\nFix the production code, then hand back FINISHED again. You cannot change the tests. " +
@@ -169,6 +173,7 @@ export async function gate(): Promise<void> {
   } catch (error) {
     decide("denied: error", String(error));
     deny(
+      io,
       `stir could not check your FINISHED report: ${error instanceof Error ? error.message : String(error)}\n\n` +
         "If this is not caused by your work, hand back a report starting with BLOCKED that quotes this error.",
     );
@@ -180,9 +185,9 @@ const GIT_WRITE =
   /\bgit\s+(?:-[Cc]\s+\S+\s+|-\S+\s+)*(add|commit|reset|checkout|switch|restore|stash|rebase|merge|push|pull|rm|mv|cherry-pick|revert|update-ref|tag|clean|am|apply|worktree|branch\s+-[dDmMcC])\b/;
 const STIRCTL = /\bstirctl\b/;
 
-export async function guard(): Promise<void> {
-  const input = await readInput();
-  const cwd = hookCwd(input);
+export async function guard(io: Io): Promise<void> {
+  const input = await readInput(io);
+  const cwd = hookCwd(input, io);
   if (input.tool_name !== "Bash" || !GUARDED.test(input.agent_type ?? "")) return;
   const command = String((input.tool_input as { command?: unknown } | undefined)?.command ?? "");
   const reason = GIT_WRITE.test(command)
@@ -192,12 +197,12 @@ export async function guard(): Promise<void> {
       : null;
   if (reason === null) return;
   logHook(cwd, { tag: "guard", decision: "denied", command, agent_type: input.agent_type });
-  deny(`stir refused this command. ${reason}`);
+  deny(io, `stir refused this command. ${reason}`);
 }
 
-export async function stopReminder(): Promise<void> {
-  const input = await readInput();
-  const cwd = hookCwd(input);
+export async function stopReminder(io: Io): Promise<void> {
+  const input = await readInput(io);
+  const cwd = hookCwd(input, io);
   const decide = (decision: string) => logHook(cwd, { tag: "stop-reminder", decision, env: environment(), input });
 
   if (!IMPLEMENTER.test(input.agent_type ?? "")) {
@@ -216,7 +221,7 @@ export async function stopReminder(): Promise<void> {
     return;
   }
   decide(`reminded (${count}/${MAX_STOP_REMINDERS})`);
-  process.stdout.write(
+  io.stdout.write(
     JSON.stringify({
       decision: "block",
       reason: `Your work is not handed back yet. Call the SubagentHandback tool with your report.\n\n${CONTRACT}`,

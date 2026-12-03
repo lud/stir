@@ -1,0 +1,6 @@
++++
+version = 1
+format = "lcov"
+report = "lcov.info"
+coverage_command = "node --test --experimental-test-coverage --test-coverage-include='src/**' --test-reporter=spec --test-reporter-destination=stderr --test-reporter=lcov --test-reporter-destination=lcov.info 'test/**/*.test.ts'"
++++

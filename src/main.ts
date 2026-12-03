@@ -1,8 +1,11 @@
-import { git, gitOk, GitError, repoRoot } from "./git.ts";
-import { gate, guard, log, stopReminder } from "./hooks.ts";
-import { clearItem, configFile, readConfig, readItem, StirError, writeItem } from "./state.ts";
 import { existsSync } from "node:fs";
 import { relative } from "node:path";
+import { parseArgs } from "node:util";
+import { git, gitOk, GitError, repoRoot } from "./git.ts";
+import { gate, guard, log, stopReminder } from "./hooks.ts";
+import type { Io } from "./io.ts";
+import { print } from "./io.ts";
+import { clearItem, configFile, readConfig, readItem, StirError, writeItem } from "./state.ts";
 import { listTests, verifyAll } from "./verify.ts";
 
 const USAGE = `Usage: stirctl <command>
@@ -20,8 +23,10 @@ Hooks (read the hook input on stdin):
   guard                        PreToolUse on Bash: read-only git for the subagents
   log --tag <tag>              Append the hook input to the log`;
 
-function requireRoot(): string {
-  const root = repoRoot(process.cwd());
+type Args = { positionals: string[]; values: { baseline?: string; tag?: string } };
+
+function requireRoot(io: Io): string {
+  const root = repoRoot(io.cwd);
   if (root === null) throw new StirError("not in a git repository");
   return root;
 }
@@ -31,12 +36,12 @@ function staged(root: string, pathspecs: string[] = ["."]): boolean {
   return !gitOk(["diff", "--cached", "--quiet"], root);
 }
 
-function start(args: string[]): void {
-  const item = args[0];
+function start(io: Io, { positionals }: Args): void {
+  const item = positionals[0];
   if (!item || !/^[a-z0-9][a-z0-9-]*$/.test(item)) {
     throw new StirError("start needs an item name in kebab-case: stirctl start <item>");
   }
-  const root = requireRoot();
+  const root = requireRoot(io);
   const config = readConfig(root);
   const existing = readItem(root);
   if (existing !== null && existing.item !== item) {
@@ -64,17 +69,16 @@ function start(args: string[]): void {
   const baseline = git(["rev-parse", "HEAD"], root).trim();
   const tests = listTests(config, root);
   writeItem(root, { item, branch, base, baseline, tests });
-  console.log(`item: ${item}\nbranch: ${branch}\nbase: ${base}\nbaseline: ${baseline}\ntests listed: ${config.listTests ? tests.length : "not available"}`);
-  console.log(`\nKeep the baseline: check every FINISHED with \`stirctl verify --baseline ${baseline}\`.`);
-  console.log(`Reviewers review the whole item, tests included: \`${base.slice(0, 12)}..HEAD\`.`);
+  print(io, `item: ${item}\nbranch: ${branch}\nbase: ${base}\nbaseline: ${baseline}\ntests listed: ${config.listTests ? tests.length : "not available"}`);
+  print(io, `\nKeep the baseline: check every FINISHED with \`stirctl verify --baseline ${baseline}\`.`);
+  print(io, `Reviewers review the whole item, tests included: \`${base.slice(0, 12)}..HEAD\`.`);
 }
 
-function verify(args: string[]): number {
-  const root = requireRoot();
+function verify(io: Io, { values }: Args): number {
+  const root = requireRoot(io);
   const config = readConfig(root);
   const item = readItem(root);
-  const index = args.indexOf("--baseline");
-  const given = index >= 0 ? args[index + 1] : undefined;
+  const given = values.baseline;
   const baseline = given ?? item?.baseline;
   if (!baseline) throw new StirError("no baseline: give --baseline <sha>");
   const problems: string[] = [];
@@ -83,29 +87,29 @@ function verify(args: string[]): number {
   }
   problems.push(...verifyAll(config, baseline, item?.tests ?? [], root));
   if (problems.length === 0) {
-    console.log("OK");
+    print(io, "OK");
     return 0;
   }
-  console.log(`FAILED\n\n${problems.join("\n\n")}`);
+  print(io, `FAILED\n\n${problems.join("\n\n")}`);
   return 1;
 }
 
-function commitRound(args: string[]): void {
-  const message = args.join(" ").trim();
+function commitRound(io: Io, { positionals }: Args): void {
+  const message = positionals.join(" ").trim();
   if (message === "") throw new StirError("commit-round needs a message");
-  const root = requireRoot();
+  const root = requireRoot(io);
   if (!staged(root)) {
-    console.log("nothing to commit");
+    print(io, "nothing to commit");
     return;
   }
   git(["commit", "-q", "-m", message], root);
-  console.log(git(["rev-parse", "HEAD"], root).trim());
+  print(io, git(["rev-parse", "HEAD"], root).trim());
 }
 
-function finish(args: string[]): void {
-  const message = args.join(" ").trim();
+function finish(io: Io, { positionals }: Args): void {
+  const message = positionals.join(" ").trim();
   if (message === "") throw new StirError("finish needs the message of the commit");
-  const root = requireRoot();
+  const root = requireRoot(io);
   const item = readItem(root);
   if (item === null) throw new StirError("no item in progress");
   if (git(["status", "--porcelain"], root).trim() !== "") {
@@ -114,25 +118,27 @@ function finish(args: string[]): void {
   git(["reset", "--soft", item.base], root);
   git(["commit", "-q", "-m", message], root);
   clearItem(root);
-  console.log(`${git(["rev-parse", "HEAD"], root).trim()} on ${item.branch}`);
+  print(io, `${git(["rev-parse", "HEAD"], root).trim()} on ${item.branch}`);
 }
 
-function config(args: string[]): void {
-  const root = requireRoot();
+function config(io: Io, { positionals }: Args): void {
+  const key = positionals[0];
+  const root = requireRoot(io);
   if (!existsSync(configFile(root))) {
-    console.log(args[0] ? "(not configured)" : "stir is not set up in this project: there is no `.claude/stir.json`. Tell the user to run `/stir:setup`, and stop.");
+    print(io, key ? "(not configured)" : "stir is not set up in this project: there is no `.claude/stir.json`. Tell the user to run `/stir:setup`, and stop.");
     return;
   }
   const values = readConfig(root);
-  if (args[0]) {
-    const value = (values as Record<string, unknown>)[args[0]];
-    if (value === undefined) throw new StirError(`unknown configuration key: ${args[0]}`);
-    console.log(typeof value === "string" || typeof value === "number" ? String(value) : JSON.stringify(value));
+  if (key) {
+    const value = (values as Record<string, unknown>)[key];
+    if (value === undefined) throw new StirError(`unknown configuration key: ${key}`);
+    print(io, typeof value === "string" || typeof value === "number" ? String(value) : JSON.stringify(value));
     return;
   }
   const file = relative(root, configFile(root));
   const checks = values.checks.map((check) => `  - ${check.name}: \`${check.run}\``).join("\n") || "  (none)";
-  console.log(
+  print(
+    io,
     [
       `- Read from: \`${file}\``,
       `- Protected paths (the tests): ${values.protected.map((glob) => `\`${glob}\``).join(", ")}`,
@@ -143,56 +149,58 @@ function config(args: string[]): void {
   );
 }
 
-function status(): void {
-  const item = readItem(requireRoot());
-  console.log(item === null ? "no item in progress" : JSON.stringify(item, null, 2));
+function status(io: Io): void {
+  const item = readItem(requireRoot(io));
+  print(io, item === null ? "no item in progress" : JSON.stringify(item, null, 2));
 }
 
-async function main(argv: string[]): Promise<number> {
-  const [command, ...args] = argv;
-  switch (command) {
-    case "start":
-      start(args);
-      return 0;
-    case "verify":
-      return verify(args);
-    case "commit-round":
-      commitRound(args);
-      return 0;
-    case "finish":
-      finish(args);
-      return 0;
-    case "status":
-      status();
-      return 0;
-    case "config":
-      config(args);
-      return 0;
-    case "gate":
-      await gate();
-      return 0;
-    case "stop-reminder":
-      await stopReminder();
-      return 0;
-    case "guard":
-      await guard();
-      return 0;
-    case "log":
-      await log(args[args.indexOf("--tag") + 1] ?? "untagged");
-      return 0;
-    default:
-      console.error(USAGE);
-      return 2;
+type Command = { options?: "baseline" | "tag"; run: (io: Io, args: Args) => number | void | Promise<void> };
+
+const COMMANDS: Record<string, Command> = {
+  start: { run: start },
+  verify: { options: "baseline", run: verify },
+  "commit-round": { run: commitRound },
+  finish: { run: finish },
+  status: { run: status },
+  config: { run: config },
+  gate: { run: gate },
+  "stop-reminder": { run: stopReminder },
+  guard: { run: guard },
+  log: { options: "tag", run: (io, { values }) => log(io, values.tag ?? "untagged") },
+};
+
+function usage(io: Io, error?: string): number {
+  io.stderr.write(`${error ? `stirctl: ${error}\n\n` : ""}${USAGE}\n`);
+  return 2;
+}
+
+export async function run(argv: string[], io: Io): Promise<number> {
+  const [name, ...rest] = argv;
+  const command = Object.hasOwn(COMMANDS, name ?? "") ? COMMANDS[name] : undefined;
+  if (command === undefined) return usage(io);
+  let args: Args;
+  try {
+    const options = command.options ? { [command.options]: { type: "string" as const } } : {};
+    args = parseArgs({ args: rest, options, allowPositionals: true, strict: true });
+  } catch (error) {
+    return usage(io, (error as Error).message);
   }
-}
-
-try {
-  process.exitCode = await main(process.argv.slice(2));
-} catch (error) {
-  if (error instanceof StirError || error instanceof GitError) {
-    console.error(`stirctl: ${error.message}`);
-    process.exitCode = 2;
-  } else {
+  try {
+    return (await command.run(io, args)) ?? 0;
+  } catch (error) {
+    if (error instanceof StirError || error instanceof GitError) {
+      io.stderr.write(`stirctl: ${error.message}\n`);
+      return 2;
+    }
     throw error;
   }
+}
+
+if (import.meta.main) {
+  process.exitCode = await run(process.argv.slice(2), {
+    cwd: process.cwd(),
+    stdin: process.stdin,
+    stdout: process.stdout,
+    stderr: process.stderr,
+  });
 }

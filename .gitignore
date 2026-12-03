@@ -1,1 +1,3 @@
 .pm.current
+node_modules/
+lcov.info

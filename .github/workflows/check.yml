@@ -1,0 +1,24 @@
+name: Check
+
+on:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: extractions/setup-just@v4
+      - name: Install excuse
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL -o "$HOME/.local/bin/excuse" \
+            https://github.com/lud/excuse-cli/releases/latest/download/excuse-x86_64-unknown-linux-musl
+          chmod +x "$HOME/.local/bin/excuse"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code
+      - run: just check

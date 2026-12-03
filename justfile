@@ -1,11 +1,23 @@
+_npm_deps:
+  out=$(npm install 2>&1) && echo "all dependencies fetched" || { echo "$out"; exit 1; }
+
+typecheck:
+  node_modules/.bin/tsc --noEmit
+
+test:
+  excuse check --run-coverage
+
 validate:
   claude plugin validate .
+
+_git_status:
+  git status
 
 # `claude plugin` writes to the config directory its own environment points at, so
 # a machine that sets CLAUDE_CONFIG_DIR needs one pass per directory holding a copy.
 
 # Reinstall the plugin from this checkout.
-install: validate
+install: check
   #!/usr/bin/env bash
   set -euo pipefail
 
@@ -30,3 +42,5 @@ install: validate
     echo "==> $HOME/.claude"
     reinstall
   fi
+
+check: _npm_deps typecheck test validate _git_status
