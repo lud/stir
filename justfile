@@ -10,7 +10,11 @@ install: validate
   set -euo pipefail
 
   reinstall() { # reinstall [env-args...]
-    env "$@" claude plugin marketplace update stir
+    if env "$@" claude plugin marketplace list --json | jq -e 'any(.[]; .name == "stir")' >/dev/null; then
+      env "$@" claude plugin marketplace update stir
+    else
+      env "$@" claude plugin marketplace add "{{justfile_directory()}}"
+    fi
     env "$@" claude plugin uninstall stir@stir || true
     env "$@" claude plugin install stir@stir
   }
