@@ -22,13 +22,24 @@ when that file exists. Its configuration now:
 When a check runs `excuse` (a `test-excuses.txt` file in the project), load the `excuse`
 skill: it says how the tool works and how to fix what `excuse check` reports.
 
-## 1. Scope the item
+## 1. Take over git
+
+stir works on git: it branches, commits each step and squashes the item at the end. From
+here to the end of the item, you drive git, through `stirctl`, and every change in the
+working tree is the item's.
+
+So start from a clean working tree. Run `git status` now, before writing anything: when
+it shows changes, list them to the user and ask whether they go into the item, or whether
+the user commits or stashes them first. Later, `git status` cannot tell those changes from
+yours.
+
+## 2. Scope the item
 
 Read the spec. Pick the item: the whole spec when it is small, a coherent part otherwise.
 Name it in kebab-case. When the spec leaves a question open that the tests depend on, ask
 the user before writing them.
 
-## 2. Write the tests
+## 3. Write the tests
 
 The tests are where the value of the item lies: they turn the spec into code. When they
 are thorough and correct, any code that passes them is good enough, and that is why a
@@ -47,12 +58,10 @@ Add only the stubs the tests need to load (the entry points, throwing "not imple
 so every test runs and fails: no production logic, no internal structure. Run the tests to
 see them fail for the right reason.
 
-## 3. Hand off
+## 4. Hand off
 
 The first `stirctl start` of an item commits every uncommitted change of the working tree
-with the tests, not only yours. Run `git status` first: when it shows files other than
-your tests and stubs, list them to the user and ask whether they go into the item, or
-whether the user commits or stashes them first.
+with the tests: since step 1, that is only the work of the item.
 
 ```
 stirctl start <item>
@@ -62,7 +71,7 @@ It creates the branch `stir/<item>`, commits, records the baseline and lists the
 **Keep the baseline SHA it prints**: you check the implementer's work against it, not
 against anything on disk.
 
-## 4. Start the implementer
+## 5. Start the implementer
 
 Start the `stir:implementer` subagent (Agent tool) with: the spec path and the item, the
 test files, the module to write, and anything you decided that the spec does not say. Not
@@ -88,7 +97,7 @@ It hands back one of:
 
 Then commit the round: `stirctl commit-round "feat(<item>): implement"`.
 
-## 5. Review rounds
+## 6. Review rounds
 
 At least !`${CLAUDE_PLUGIN_ROOT}/bin/stirctl config minReviewRounds` rounds, at most
 !`${CLAUDE_PLUGIN_ROOT}/bin/stirctl config maxReviewRounds`. Each round:
@@ -111,7 +120,7 @@ Once the minimum is reached, stop at the first round that brings no accepted fin
 round that brings only nits is such a round: stop there, the maximum is a cap, not a
 target.
 
-## 6. Finish
+## 7. Finish
 
 ```
 stirctl finish "<conventional commit message for the item>"
