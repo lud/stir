@@ -1,6 +1,7 @@
 import { git, gitOk, GitError, repoRoot } from "./git.ts";
 import { gate, guard, log, stopReminder } from "./hooks.ts";
-import { clearItem, readConfig, readItem, StirError, writeItem } from "./state.ts";
+import { clearItem, configFile, readConfig, readItem, StirError, writeItem } from "./state.ts";
+import { existsSync } from "node:fs";
 import { listTests, verifyAll } from "./verify.ts";
 
 const USAGE = `Usage: stirctl <command>
@@ -10,6 +11,7 @@ const USAGE = `Usage: stirctl <command>
   commit-round <message>       Commit the current changes
   finish <message>             Squash the item into one commit and clear its state
   status                       Show the item in progress
+  config [<key>]               Show the configuration, or one value of it (for the skills)
 
 Hooks (read the hook input on stdin):
   gate                         PreToolUse on SubagentHandback
@@ -112,6 +114,30 @@ function finish(args: string[]): void {
   console.log(`${git(["rev-parse", "HEAD"], root).trim()} on ${item.branch}`);
 }
 
+function config(args: string[]): void {
+  const root = requireRoot();
+  if (!existsSync(configFile(root))) {
+    console.log(args[0] ? "(not configured)" : "stir is not set up in this project: there is no `.claude/stir.json`. Tell the user to run `/stir:setup`, and stop.");
+    return;
+  }
+  const values = readConfig(root);
+  if (args[0]) {
+    const value = (values as Record<string, unknown>)[args[0]];
+    if (value === undefined) throw new StirError(`unknown configuration key: ${args[0]}`);
+    console.log(typeof value === "string" || typeof value === "number" ? String(value) : JSON.stringify(value));
+    return;
+  }
+  const checks = values.checks.map((check) => `  - ${check.name}: \`${check.run}\``).join("\n") || "  (none)";
+  console.log(
+    [
+      `- Protected paths (the tests): ${values.protected.map((glob) => `\`${glob}\``).join(", ")}`,
+      `- Command listing the tests: ${values.listTests ? `\`${values.listTests}\`` : "(none)"}`,
+      `- Checks a FINISHED must pass, in order:\n${checks}`,
+      `- Review rounds: at least ${values.minReviewRounds}, at most ${values.maxReviewRounds}`,
+    ].join("\n"),
+  );
+}
+
 function status(): void {
   const item = readItem(requireRoot());
   console.log(item === null ? "no item in progress" : JSON.stringify(item, null, 2));
@@ -133,6 +159,9 @@ async function main(argv: string[]): Promise<number> {
       return 0;
     case "status":
       status();
+      return 0;
+    case "config":
+      config(args);
       return 0;
     case "gate":
       await gate();

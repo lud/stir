@@ -14,7 +14,17 @@ export type Config = {
   protected: string[];
   listTests?: string;
   checks: { name: string; run: string }[];
+  minReviewRounds: number;
+  maxReviewRounds: number;
 };
+
+export const DEFAULTS = { minReviewRounds: 2, maxReviewRounds: 3 };
+
+export function configFile(cwd: string): string {
+  const root = repoRoot(cwd);
+  if (root === null) throw new StirError("not in a git repository");
+  return join(root, ".claude", "stir.json");
+}
 
 export class StirError extends Error {}
 
@@ -55,15 +65,18 @@ export function writeCounter(cwd: string, agentId: string, name: string, value: 
 }
 
 export function readConfig(cwd: string): Config {
-  const root = repoRoot(cwd);
-  if (root === null) throw new StirError("not in a git repository");
-  const file = join(root, ".claude", "stir.json");
-  if (!existsSync(file)) throw new StirError(`no configuration: ${file} is missing`);
+  const file = configFile(cwd);
+  if (!existsSync(file)) throw new StirError(`no configuration: ${file} is missing, run /stir:setup`);
   const config = JSON.parse(readFileSync(file, "utf8")) as Partial<Config>;
   if (!Array.isArray(config.protected) || config.protected.length === 0) {
     throw new StirError(`${file}: "protected" must list at least one glob`);
   }
-  return { protected: config.protected, listTests: config.listTests, checks: config.checks ?? [] };
+  const minReviewRounds = config.minReviewRounds ?? DEFAULTS.minReviewRounds;
+  const maxReviewRounds = config.maxReviewRounds ?? DEFAULTS.maxReviewRounds;
+  if (!Number.isInteger(minReviewRounds) || minReviewRounds < 1 || !Number.isInteger(maxReviewRounds) || maxReviewRounds < minReviewRounds) {
+    throw new StirError(`${file}: "minReviewRounds" must be an integer of at least 1, "maxReviewRounds" one of at least "minReviewRounds"`);
+  }
+  return { protected: config.protected, listTests: config.listTests, checks: config.checks ?? [], minReviewRounds, maxReviewRounds };
 }
 
 export function logHook(cwd: string, entry: Record<string, unknown>): void {

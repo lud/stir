@@ -8,14 +8,18 @@ allowed-tools: Bash(stirctl:*), Bash(${CLAUDE_PLUGIN_ROOT}/bin/stirctl:*)
 
 You are the orchestrator. You hold the judgment: the spec, the tests, what the implementer
 gets and what the reviewers' findings are worth. The implementer (a cheaper model) writes
-the production code; the tests you write are its contract, and a gate refuses its work when
-the tests changed or the checks fail.
+the production code; the tests you write are its contract, and a gate refuses its work
+when the tests changed or the checks fail.
 
 `stirctl` does the mechanical steps (commits, baseline, checks). Commits go through it,
-never through `git commit`. It is `${CLAUDE_PLUGIN_ROOT}/bin/stirctl`: call it by that path,
-it is not always on the `PATH`. The project configures stir in `.claude/stir.json`: the
-protected paths (the tests), the command that lists the tests, and the checks a `FINISHED`
-must pass.
+never through `git commit` unless explicitely asked by the user. It is
+`${CLAUDE_PLUGIN_ROOT}/bin/stirctl`: call it by that path, it is not always on the `PATH`.
+The project configures stir in `.claude/stir.json`. Its configuration now:
+
+!`${CLAUDE_PLUGIN_ROOT}/bin/stirctl config`
+
+When a check runs `excuse` (a `test-excuses.txt` file in the project), load the `excuse`
+skill: it says how the tool works and how to fix what `excuse check` reports.
 
 ## 1. Scope the item
 
@@ -59,7 +63,8 @@ Then commit the round: `stirctl commit-round "feat(<item>): implement"`.
 
 ## 5. Review rounds
 
-At least two rounds, at most three. Each round:
+At least !`${CLAUDE_PLUGIN_ROOT}/bin/stirctl config minReviewRounds` rounds, at most
+!`${CLAUDE_PLUGIN_ROOT}/bin/stirctl config maxReviewRounds`. Each round:
 
 1. Start a fresh `stir:reviewer` subagent with the spec path and the range to review:
    `<baseline>..HEAD` for the whole item. Do not give it the implementer's report.
@@ -71,7 +76,7 @@ At least two rounds, at most three. Each round:
    again.
 4. `stirctl commit-round "fix(<item>): review round <n>"`.
 
-After the second round, stop at the first round that brings no accepted finding.
+Once the minimum is reached, stop at the first round that brings no accepted finding.
 
 ## 6. Finish
 
@@ -80,5 +85,5 @@ stirctl finish "<conventional commit message for the item>"
 ```
 
 It squashes the item into one commit on `stir/<item>`. Report to the user: what was built,
-the rounds and what each changed, the findings you rejected and why, the excuses added, and
-any spec gap you met.
+the rounds and what each changed, the findings you rejected and why, the excuses added,
+and any spec gap you met.

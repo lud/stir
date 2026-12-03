@@ -16,6 +16,7 @@ type HookInput = {
   [key: string]: unknown;
 };
 
+// To be kept in sync with agents/implementer.md content.
 const CONTRACT = `The report starts with a marker line, exactly FINISHED or BLOCKED, then a blank line, then the report:
 
 FINISHED
