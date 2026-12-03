@@ -1,0 +1,11 @@
+{
+  "name": "stir",
+  "owner": { "name": "lud" },
+  "plugins": [
+    {
+      "name": "stir",
+      "source": "./",
+      "description": "Spec → Test → Implement → Review: the tests are written by the main session, the code by a cheaper implementer that cannot change them, then reviewed."
+    }
+  ]
+}
