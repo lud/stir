@@ -592,8 +592,10 @@ tests are still in the copy's history (`a69286a`).
 
 ## Decisions
 
-- **Elixir test writer checks: compile and load, both with warnings as errors**
-  (2026-12-07, from the setup of another project): `MIX_ENV=test mix compile
+- **Elixir: warnings as errors by default**, recommended by `/stir:setup` whatever the
+  project does in its CI (the user's decision): `mix compile --warnings-as-errors` among
+  the implementer checks, and for the test writer (2026-12-07, from the setup of another
+  project): `MIX_ENV=test mix compile
   --warnings-as-errors` covers `lib` and the test support code, `mix test --exclude test
   --warnings-as-errors` the test files only; together they catch every warning the
   implementer could not fix. The test writer writes stubs that compile without warnings

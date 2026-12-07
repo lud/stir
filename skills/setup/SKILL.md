@@ -95,6 +95,9 @@ otherwise prints what the implementer must fix.
   task that also runs the tests runs them twice: propose its steps without the tests, as
   separate checks so a failure names its check. Slow checks (type checker, security scan)
   can stay with CI, for faster handbacks: offer it. Ask the user for others.
+- In Elixir, the code compiling with warnings as errors is one of the checks, whatever
+  the project does in its CI: `mix compile --warnings-as-errors`, as its own check, before
+  the static analysis.
 - A check must not write into the protected paths: a formatter that rewrites the tests
   makes the gate refuse every handback. Prefer check modes (`mix format
   --check-formatted`, `cargo fmt --check`).
@@ -135,11 +138,11 @@ file, a construct the linter rejects.
   formatter in check mode, the linter. A check that covers the test files and fails on
   them fails every `FINISHED`, whatever the implementer does: the test writer checks stop that
   before the implementer starts.
-- When the project treats warnings as errors, the code compiling with warnings as errors,
-  everything the test writer touches: its stubs, the test support code, the test files. A
-  warning in the test support code or a test file, the implementer cannot fix; a warning
-  in a stub, the test writer must not leave (it writes stubs that compile without
-  warnings). In Elixir that takes two checks, in this order:
+- The code compiling with warnings as errors, everything the test writer touches: its
+  stubs, the test support code, the test files. A warning in the test support code or a
+  test file, the implementer cannot fix; a warning in a stub, the test writer must not
+  leave (it writes stubs that compile without warnings). In Elixir, recommend these two
+  checks, in this order:
   - `MIX_ENV=test mix compile --warnings-as-errors`: compiles `lib` and the test support
     paths of the test environment;
   - `mix test --exclude test --warnings-as-errors`: loads the test files without running
