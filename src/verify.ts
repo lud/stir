@@ -1,8 +1,11 @@
 import { git, gitOk, lines, repoRoot, sh } from "./git.ts";
-import type { Check, Config } from "./state.ts";
+import type { Check, CheckOutput, Config, Contract } from "./state.ts";
 import { StirError } from "./state.ts";
 
 const TAIL = 80;
+const SAVED_TAIL = 20;
+
+export type CheckRun = { problems: string[]; outputs: CheckOutput[] };
 
 function tail(text: string, count: number): string {
   const all = text.trimEnd().split("\n");
@@ -11,8 +14,8 @@ function tail(text: string, count: number): string {
   return (cut > 0 ? `[${cut} lines cut]\n` : "") + kept.join("\n");
 }
 
-function pathspecs(config: Config): string[] {
-  return config.protected.map((glob) => `:(glob)${glob}`);
+export function pathspecs(config: Config, protect: string[] = []): string[] {
+  return [...config.protected.map((glob) => `:(glob)${glob}`), ...protect.map((path) => `:(literal)${path}`)];
 }
 
 export function listTests(config: Config, cwd: string): string[] {
@@ -21,24 +24,26 @@ export function listTests(config: Config, cwd: string): string[] {
   return [...new Set(lines(sh(config.listTests, root).stdout).map((line) => line.trim()))];
 }
 
-export function protectedChanges(config: Config, baseline: string, cwd: string): { changed: string; untracked: string } {
+export function protectedChanges(config: Config, contract: Contract, cwd: string): { changed: string; untracked: string } {
   const root = repoRoot(cwd) ?? cwd;
+  const { baseline } = contract;
   if (!gitOk(["cat-file", "-e", `${baseline}^{commit}`], root)) {
     throw new StirError(`baseline ${baseline} is not a commit of this repository`);
   }
-  const specs = pathspecs(config);
+  const specs = pathspecs(config, contract.protect);
   return {
     changed: git(["diff", "--name-status", baseline, "--", ...specs], root).trim(),
     untracked: git(["ls-files", "--others", "--exclude-standard", "--", ...specs], root).trim(),
   };
 }
 
-export function protectedProblems(config: Config, baseline: string, cwd: string): string[] {
+export function protectedProblems(config: Config, contract: Contract, cwd: string): string[] {
   const root = repoRoot(cwd) ?? cwd;
-  const { changed, untracked } = protectedChanges(config, baseline, root);
+  const { baseline } = contract;
+  const { changed, untracked } = protectedChanges(config, contract, root);
   const problems: string[] = [];
   if (changed !== "") {
-    const diff = git(["diff", baseline, "--", ...pathspecs(config)], root);
+    const diff = git(["diff", baseline, "--", ...pathspecs(config, contract.protect)], root);
     problems.push(
       `Protected files changed since the baseline ${baseline.slice(0, 12)}:\n${changed}\n\n` +
         `Restore them exactly as they were (the tests are the contract):\n${tail(diff, 200)}`,
@@ -50,32 +55,38 @@ export function protectedProblems(config: Config, baseline: string, cwd: string)
   return problems;
 }
 
-export function testListProblems(config: Config, baselineTests: string[], cwd: string): string[] {
-  if (!config.listTests || baselineTests.length === 0) return [];
+export function testListProblems(config: Config, contract: Contract, cwd: string): string[] {
+  if (!config.listTests || contract.tests.length === 0) return [];
   const current = new Set(listTests(config, cwd));
-  const missing = baselineTests.filter((name) => !current.has(name));
+  const missing = contract.tests.filter((name) => !current.has(name));
   if (missing.length === 0) return [];
   return [`Tests of the baseline no longer found:\n${missing.map((name) => `- ${name}`).join("\n")}`];
 }
 
-export function checkProblems(checks: Check[], cwd: string): string[] {
+export function runChecks(checks: Check[], cwd: string): CheckRun {
   const root = repoRoot(cwd) ?? cwd;
+  const outputs: CheckOutput[] = [];
   for (const check of checks) {
     const result = sh(check.run, root);
     if (result.code !== 0) {
-      return [
-        `The check "${check.name}" failed (\`${check.run}\`, exit code ${result.code}):\n` +
-          tail(result.stdout, TAIL),
-      ];
+      return {
+        problems: [`The check "${check.name}" failed (\`${check.run}\`, exit code ${result.code}):\n` + tail(result.stdout, TAIL)],
+        outputs,
+      };
     }
+    outputs.push({ name: check.name, run: check.run, output: tail(result.stdout, SAVED_TAIL) });
   }
-  return [];
+  return { problems: [], outputs };
 }
 
-export function verifyAll(config: Config, baseline: string, baselineTests: string[], cwd: string): string[] {
-  const problems = [...protectedProblems(config, baseline, cwd), ...testListProblems(config, baselineTests, cwd)];
+export function contractProblems(config: Config, contract: Contract, cwd: string): string[] {
+  return [...protectedProblems(config, contract, cwd), ...testListProblems(config, contract, cwd)];
+}
+
+export function verifyAll(config: Config, contract: Contract, cwd: string): CheckRun {
+  const problems = contractProblems(config, contract, cwd);
   if (problems.length > 0) {
-    return [...problems, "The checks did not run: restore the tests first."];
+    return { problems: [...problems, "The checks did not run: restore the tests first."], outputs: [] };
   }
-  return checkProblems(config.implementerChecks, cwd);
+  return runChecks(config.implementerChecks, cwd);
 }

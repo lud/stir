@@ -5,7 +5,7 @@
     {
       "name": "stir",
       "source": "./",
-      "description": "Spec → Test → Implement → Review: the tests are written by the main session, the code by a cheaper implementer that cannot change them, then reviewed."
+      "description": "Spec → Test list → Tests → Implement → Review, batch by batch: a test writer turns the reviewed test list into tests, a cheaper implementer that cannot change them writes the code, fresh reviewers check both."
     }
   ]
 }

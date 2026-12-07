@@ -1,14 +1,15 @@
 ---
 name: setup
-description: Set up the stir flow in the current project with the user. Checks the prerequisites (git, Node, the excuse skill), then writes `.claude/stir.json`, the stir configuration: the protected test paths, the command listing the tests, the checks the tests must pass before the implementer starts, the checks the implementer's work must pass, the review rounds. Use when the user asks to set up or configure stir, or when stir says it is not set up.
+description: Set up the stir flow in the current project with the user. Checks the prerequisites (git, Node, the excuse skill), then writes `.claude/stir.json`, the stir configuration: the protected test paths, the command listing the tests, the checks the test writer's tests must pass, the checks the implementer's work must pass, the review rounds. Use when the user asks to set up or configure stir, or when stir says it is not set up.
 allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/stirctl:*)
 ---
 
 # Set up stir
 
-stir implements a spec in four steps: the main session writes the tests, the
-`stir:implementer` subagent writes the code and cannot change the tests, a gate checks its
-work before it hands back, and fresh reviewers review it. The project tells stir what the
+stir implements a spec batch by batch, from a test list: the `stir:test-writer` subagent
+writes the tests of a batch, the `stir:implementer` subagent writes the code and cannot
+change the tests, a gate checks the work of both before they hand back, and fresh reviewers
+review the tests, then the code. The project tells stir what the
 tests are and what the gate checks, in `.claude/stir.json`.
 
 Set it up with the user: propose from what you find in the project, ask, and write only
@@ -87,54 +88,67 @@ otherwise prints what the implementer must fix.
   sort them now (test, remove or excuse each), or check the tests only until they are
   cleared.
 - Then what the project runs before a commit: a formatter in check mode, a linter, a type
-  checker, a task of the project (`mix libdev.check`, `just check`, ...). Look in the CI
-  configuration, `justfile`, `Makefile`, `package.json` scripts and `mix.exs` aliases, and
-  propose them. A project task that also runs the tests runs them twice: propose its steps
-  without the tests, as separate checks so a failure names its check. Slow checks (type
-  checker, security scan) can stay with CI, for faster handbacks: offer it. Ask the user
-  for others.
+  checker, a static analysis, a task of the project that runs several of them. Find them
+  wherever the project keeps them, as a rule of thumb: the CI configuration, a task runner
+  when there is one (`just`, `make`, npm scripts, mix aliases, ...), pre-commit hooks, the
+  contributing docs. Projects differ: when none of these says, ask the user. A project
+  task that also runs the tests runs them twice: propose its steps without the tests, as
+  separate checks so a failure names its check. Slow checks (type checker, security scan)
+  can stay with CI, for faster handbacks: offer it. Ask the user for others.
 - A check must not write into the protected paths: a formatter that rewrites the tests
   makes the gate refuse every handback. Prefer check modes (`mix format
   --check-formatted`, `cargo fmt --check`).
+- Name each check by what it covers, not by its command: the agents read the names. The
+  code reviewers get the names, commands and output of the checks that passed, and leave
+  what they cover alone. `mix libdev.check` says little to an agent; `"static checks:
+  compiler warnings, credo, format, docs, dialyzer"` says what is settled. For a task that
+  runs several tools, read what it runs (its help, its definition, its configuration) and
+  list them in the name: stir only prints the name, it knows nothing of the command.
 
 Look at the hooks too: the project's (`.claude/settings.json`,
 `.claude/settings.local.json`) and those of its plugins. A `Stop` hook that checks the
 whole tree (tests, formatter, linter, `excuse`) does the gate's job outside stir, and
-fails while an item is in progress: the tests are red until the implementer is done, its
+fails while a batch is in progress: the tests are red until the implementer is done, its
 files half written. For each one:
 
 - Its commands become checks, when the checks above do not cover them yet.
-- The hook stays, for sessions without stir, and skips while an item is in progress: the
-  file `$(git rev-parse --git-dir)/stir/item.json` exists from `stirctl start` to
+- The hook stays, for sessions without stir, and skips while a batch is in progress: the
+  file `$(git rev-parse --git-dir)/stir/batch.json` exists from `stirctl start` to
   `stirctl finish`. Propose the change to a hook of the project, for example
-  `test -e "$(git rev-parse --git-dir)/stir/item.json" || <command>`. A hook of a plugin
+  `test -e "$(git rev-parse --git-dir)/stir/batch.json" || <command>`. A hook of a plugin
   is not the project's to change: tell the user it will interfere, so they can ask its
   author for the same skip.
 - A hook in `.claude/settings.local.json` is likely private to the user: ask before
   turning its commands into checks of the shared `.claude/stir.json`. When they stay
   private, advise `.claude/stir.local.json` (see below) for these checks.
 
-## 5. Start checks
+## 5. Test writer checks
 
-The commands `stirctl start` runs before it commits the tests, in order, each run with
-`sh -c` from the root of the repository: `startChecks`, the same shape as `implementerChecks`. The
-first that fails stops `start` with its output, and nothing is committed. They catch what
-the orchestrator leaves in the tests and the implementer cannot fix, the tests being
-protected: an unformatted test file, a construct the linter rejects.
+`testWriterChecks`: the commands a `FINISHED` of the test writer must pass, in order, each
+run with `sh -c` from the root of the repository, the same shape as `implementerChecks`.
+`stirctl start` runs them too before it commits the tests: the first that fails stops
+`start` with its output, and nothing is committed. They catch what the test writer leaves
+in the tests and the implementer cannot fix, the tests being protected: an unformatted test
+file, a construct the linter rejects.
 
 - Propose the implementer checks that look at the test files without running them: the
   formatter in check mode, the linter. A check that covers the test files and fails on
-  them fails every `FINISHED`, whatever the implementer does: the start checks stop that
+  them fails every `FINISHED`, whatever the implementer does: the test writer checks stop that
   before the implementer starts.
+- The test files compiling with warnings as errors, when the project treats warnings as
+  errors (`mix test --exclude test --warnings-as-errors` loads the test files without
+  running them): a warning left in a test file, the implementer cannot fix.
 - Not the tests: they fail on purpose when `start` runs, the code not being written yet.
-  Not a check that compiles the project with warnings as errors either, when the stubs
-  leave warnings (unused arguments).
-- None is fine: `startChecks` is optional.
+  Not a check that compiles the production code with warnings as errors either, when the
+  stubs leave warnings (unused arguments).
+- None is fine: `testWriterChecks` is optional.
 
-## 6. Review rounds
+## 6. Review rounds and test lists
 
-`minReviewRounds` (2 by default) and `maxReviewRounds` (5 by default). Keep the defaults
-unless the user wants others.
+`minReviewRounds` (1 by default) and `maxReviewRounds` (5 by default): the rounds of the
+code review, the first being two reviewers at once. `maxListReviewRounds` (3 by default):
+the cap of the test list review. `testListDir` (`context/tests` by default): the directory
+of the test lists. Keep the defaults unless the user wants others.
 
 ## 7. Write and try
 
@@ -146,13 +160,11 @@ Write `.claude/stir.json`, for example:
   "listTests": "node --test --test-reporter=tap 2>/dev/null | sed -n 's/^ *# Subtest: //p'",
   "implementerChecks": [
     {"name": "tests and coverage", "run": "excuse check --run-coverage"},
-    {"name": "lint", "run": "npx eslint ."}
+    {"name": "lint: eslint on the whole project", "run": "npx eslint ."}
   ],
-  "startChecks": [
-    {"name": "lint", "run": "npx eslint ."}
-  ],
-  "minReviewRounds": 2,
-  "maxReviewRounds": 5
+  "testWriterChecks": [
+    {"name": "lint: eslint on the whole project", "run": "npx eslint ."}
+  ]
 }
 ```
 
@@ -160,9 +172,10 @@ Then:
 
 1. Run `${CLAUDE_PLUGIN_ROOT}/bin/stirctl config`: it reads the file back, or says what is
    wrong in it.
-2. Run each implementer check and start check once and tell the user whether it passes on the code
+2. Run each implementer check and test writer check once and tell the user whether it passes on the code
    as it is: a check that fails now will fail every `FINISHED`, whatever the implementer
-   does, and a start check that fails now will stop every `stirctl start`.
+   does, and a test writer check that fails now will refuse every `FINISHED` of the test writer
+   and stop every `stirctl start`.
 3. For teammates to get stir, the plugin is enabled at project scope: `enabledPlugins` in
    the committed `.claude/settings.json`, with the plugin's ID as `/plugin` shows it
    (`stir@<marketplace>`). Not needed when the user loads it with `--plugin-dir`.

@@ -1,11 +1,15 @@
 import type { Io } from "./io.ts";
-import { logHook, readConfig, readCounter, readItem, writeCounter } from "./state.ts";
-import { protectedChanges, protectedProblems, testListProblems, verifyAll } from "./verify.ts";
+import type { CheckKind, SavedChecks } from "./state.ts";
+import { currentTree, logHook, readBatch, readChecks, readConfig, readCounter, saveChecks, writeCounter } from "./state.ts";
+import { contractProblems, protectedChanges, runChecks, verifyAll } from "./verify.ts";
 
 const MAX_BLOCKS = 20;
 const MAX_BLOCKED_REFUSALS = 3;
 const MAX_STOP_REMINDERS = 3;
 const IMPLEMENTER = /^(stir:)?implementer$/;
+const TEST_WRITER = /^(stir:)?test-writer$/;
+
+type Role = "implementer" | "test writer";
 
 type HookInput = {
   hook_event_name?: string;
@@ -18,20 +22,43 @@ type HookInput = {
   [key: string]: unknown;
 };
 
-// To be kept in sync with agents/implementer.md content.
-const CONTRACT = `The report starts with a marker line, exactly FINISHED or BLOCKED, then a blank line, then the report:
+type Decide = (decision: string, detail?: string) => void;
+
+// To be kept in sync with agents/implementer.md and agents/test-writer.md.
+const CONTRACTS: Record<Role, string> = {
+  implementer: `The report starts with a marker line, exactly FINISHED or BLOCKED, then a blank line, then the report:
 
 FINISHED
 
-<what was done, the excuses added with their reasons, your notes on the tests>
+<what was done, the excuses added with their reasons>
 
 or
 
 BLOCKED
 
-<the failing tests, by name>
-<why the test is wrong, or contradicts another test or the spec>
-<what was tried>`;
+<the conflicting tests, by name>
+<what each one demands that the other forbids>`,
+  "test writer": `The report starts with a marker line, exactly FINISHED or BLOCKED, then a blank line, then the report:
+
+FINISHED
+
+<the test files written, the stubs added, the lines of the batch tested in another form than written, and why>
+
+or
+
+BLOCKED
+
+<the lines of the batch that block you>
+<why: no entry point to test them through, lines that contradict each other or the spec, a stub the spec does not define>
+<what was tried>`,
+};
+
+function roleOf(agentType: unknown): Role | null {
+  const type = String(agentType ?? "");
+  if (IMPLEMENTER.test(type)) return "implementer";
+  if (TEST_WRITER.test(type)) return "test writer";
+  return null;
+}
 
 async function readInput(io: Io): Promise<HookInput> {
   const chunks: Buffer[] = [];
@@ -61,24 +88,31 @@ function deny(io: Io, reason: string): void {
   );
 }
 
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 export async function log(io: Io, tag: string): Promise<void> {
   const input = await readInput(io);
   logHook(hookCwd(input, io), { tag, env: environment(), input });
 }
 
-function blockedGate(io: Io, cwd: string, input: HookInput, decide: (decision: string, detail?: string) => void): void {
+function handedBack(cwd: string, input: HookInput): void {
+  const agentId = input.agent_id ?? "unknown";
+  for (const counter of ["blocks", "blocked-refusals", "stops"]) writeCounter(cwd, agentId, counter, 0);
+}
+
+function blockedGate(io: Io, cwd: string, input: HookInput, decide: Decide): void {
   try {
-    const item = readItem(cwd);
-    if (item === null) {
+    const state = readBatch(cwd);
+    if (state === null) {
+      handedBack(cwd, input);
       decide("allowed: BLOCKED, no baseline");
       return;
     }
-    const config = readConfig(cwd);
-    const problems = [
-      ...protectedProblems(config, item.baseline, cwd),
-      ...testListProblems(config, item.tests, cwd),
-    ];
+    const problems = contractProblems(readConfig(cwd), state, cwd);
     if (problems.length === 0) {
+      handedBack(cwd, input);
       decide("allowed: BLOCKED");
       return;
     }
@@ -109,88 +143,119 @@ function blockedGate(io: Io, cwd: string, input: HookInput, decide: (decision: s
   }
 }
 
+function refuseFinished(io: Io, cwd: string, input: HookInput, decide: Decide, problems: string[], fix: string): void {
+  const agentId = input.agent_id ?? "unknown";
+  if (problems.length === 0) {
+    handedBack(cwd, input);
+    decide("allowed: checks passed");
+    return;
+  }
+  const blocks = readCounter(cwd, agentId, "blocks") + 1;
+  if (blocks > MAX_BLOCKS) {
+    decide("allowed: refusal limit reached", problems.join("\n\n"));
+    io.stdout.write(
+      JSON.stringify({
+        systemMessage: `stir: a FINISHED report was let through after ${MAX_BLOCKS} refusals; the checks still fail.`,
+      }),
+    );
+    return;
+  }
+  writeCounter(cwd, agentId, "blocks", blocks);
+  decide(`denied: checks failed (${blocks}/${MAX_BLOCKS})`, problems.join("\n\n"));
+  deny(io, `stir refused your FINISHED report (refusal ${blocks} of ${MAX_BLOCKS}): the checks failed.\n\n${problems.join("\n\n")}\n\n${fix}`);
+}
+
+function implementerFinished(io: Io, cwd: string, input: HookInput, decide: Decide): void {
+  const state = readBatch(cwd);
+  if (state === null) {
+    decide("denied: no baseline");
+    deny(
+      io,
+      "stir refused your FINISHED report: no baseline is recorded for this work, so the gate cannot check it. " +
+        "Hand back a report starting with BLOCKED that says so.",
+    );
+    return;
+  }
+  const { problems, outputs } = verifyAll(readConfig(cwd), state, cwd);
+  if (problems.length === 0) saveChecks(cwd, "implementer", outputs);
+  refuseFinished(
+    io,
+    cwd,
+    input,
+    decide,
+    problems,
+    "Fix the production code, then hand back FINISHED again. You cannot change the tests. " +
+      "If tests obviously conflict with each other (no code can make both pass), hand back a report " +
+      `starting with BLOCKED instead.\n\n${CONTRACTS.implementer}`,
+  );
+}
+
+function testWriterFinished(io: Io, cwd: string, input: HookInput, decide: Decide): void {
+  const { problems, outputs } = runChecks(readConfig(cwd).testWriterChecks, cwd);
+  if (problems.length === 0) saveChecks(cwd, "test-writer", outputs);
+  refuseFinished(
+    io,
+    cwd,
+    input,
+    decide,
+    problems,
+    "Fix the tests or the stubs, then hand back FINISHED again. These checks do not run the tests: " +
+      "the tests stay red until the implementation is written. If you cannot fix it, hand back a report " +
+      `starting with BLOCKED that says why.\n\n${CONTRACTS["test writer"]}`,
+  );
+}
+
 export async function gate(io: Io): Promise<void> {
   const input = await readInput(io);
   const cwd = hookCwd(input, io);
-  const decide = (decision: string, detail?: string) =>
-    logHook(cwd, { tag: "gate", decision, detail, env: environment(), input });
+  const decide: Decide = (decision, detail) => logHook(cwd, { tag: "gate", decision, detail, env: environment(), input });
 
-  if (input.tool_name !== "SubagentHandback" || !IMPLEMENTER.test(input.agent_type ?? "")) {
-    decide("ignored: not the implementer");
+  const role = input.tool_name === "SubagentHandback" ? roleOf(input.agent_type) : null;
+  if (role === null) {
+    decide("ignored: not the implementer nor the test writer");
     return;
   }
   const message = typeof input.tool_input?.message === "string" ? input.tool_input.message : "";
   const marker = message.split("\n")[0].trimEnd();
 
   if (marker === "BLOCKED") {
-    blockedGate(io, cwd, input, decide);
+    if (role === "implementer") blockedGate(io, cwd, input, decide);
+    else {
+      handedBack(cwd, input);
+      decide("allowed: BLOCKED");
+    }
     return;
   }
   if (marker !== "FINISHED") {
     decide("denied: no marker");
-    deny(io, `stir refused your report: its first line is not a marker.\n\n${CONTRACT}`);
+    deny(io, `stir refused your report: its first line is not a marker.\n\n${CONTRACTS[role]}`);
     return;
   }
 
   try {
-    const item = readItem(cwd);
-    if (item === null) {
-      decide("denied: no baseline");
-      deny(
-      io,
-        "stir refused your FINISHED report: no baseline is recorded for this work, so the gate cannot check it. " +
-          "Hand back a report starting with BLOCKED that says so.",
-      );
-      return;
-    }
-    const problems = verifyAll(readConfig(cwd), item.baseline, item.tests, cwd);
-    const agentId = input.agent_id ?? "unknown";
-    if (problems.length === 0) {
-      writeCounter(cwd, agentId, "blocks", 0);
-      decide("allowed: checks passed");
-      return;
-    }
-    const blocks = readCounter(cwd, agentId, "blocks") + 1;
-    if (blocks > MAX_BLOCKS) {
-      decide("allowed: refusal limit reached", problems.join("\n\n"));
-      io.stdout.write(
-        JSON.stringify({
-          systemMessage: `stir: a FINISHED report was let through after ${MAX_BLOCKS} refusals; the checks still fail.`,
-        }),
-      );
-      return;
-    }
-    writeCounter(cwd, agentId, "blocks", blocks);
-    decide(`denied: checks failed (${blocks}/${MAX_BLOCKS})`, problems.join("\n\n"));
-    deny(
-      io,
-      `stir refused your FINISHED report (refusal ${blocks} of ${MAX_BLOCKS}): the checks failed.\n\n` +
-        problems.join("\n\n") +
-        "\n\nFix the production code, then hand back FINISHED again. You cannot change the tests. " +
-        "If a test cannot pass (it is wrong, or contradicts another test or the spec), hand back a report " +
-        `starting with BLOCKED instead.\n\n${CONTRACT}`,
-    );
+    if (role === "implementer") implementerFinished(io, cwd, input, decide);
+    else testWriterFinished(io, cwd, input, decide);
   } catch (error) {
     decide("denied: error", String(error));
     deny(
       io,
-      `stir could not check your FINISHED report: ${error instanceof Error ? error.message : String(error)}\n\n` +
+      `stir could not check your FINISHED report: ${errorText(error)}\n\n` +
         "If this is not caused by your work, hand back a report starting with BLOCKED that quotes this error.",
     );
   }
 }
 
 function launchProblem(cwd: string): string | null {
-  const item = readItem(cwd);
-  if (item === null) {
-    return "No item is in progress: run `stirctl start <item>` first. It commits the tests and records the baseline the gate checks the implementer against.";
+  const state = readBatch(cwd);
+  if (state === null) {
+    return "No batch is in progress: run `stirctl start <batch>` first. It commits the tests and records the baseline the gate checks the implementer against.";
   }
-  const { changed, untracked } = protectedChanges(readConfig(cwd), item.baseline, cwd);
+  const { changed, untracked } = protectedChanges(readConfig(cwd), state, cwd);
   const files = [changed, untracked.split("\n").filter(Boolean).map((file) => `??\t${file}`).join("\n")].filter(Boolean).join("\n");
   if (files === "") return null;
   return (
-    `The tests changed since the baseline ${item.baseline.slice(0, 12)}:\n${files}\n\n` +
-    `Run \`stirctl start ${item.item}\` to commit them and record a new baseline, then start the implementer. ` +
+    `The protected files changed since the baseline ${state.baseline.slice(0, 12)}:\n${files}\n\n` +
+    `Run \`stirctl start ${state.batch}\` to commit them and record a new baseline, then start the implementer. ` +
     "Without it, the gate refuses the implementer's work for your changes to the tests."
   );
 }
@@ -199,13 +264,12 @@ export async function launch(io: Io): Promise<void> {
   const input = await readInput(io);
   const cwd = hookCwd(input, io);
   if (input.tool_name !== "Agent" || !IMPLEMENTER.test(String(input.tool_input?.subagent_type ?? ""))) return;
-  const decide = (decision: string, detail?: string) =>
-    logHook(cwd, { tag: "launch", decision, detail, env: environment(), input });
+  const decide: Decide = (decision, detail) => logHook(cwd, { tag: "launch", decision, detail, env: environment(), input });
   let problem: string | null;
   try {
     problem = launchProblem(cwd);
   } catch (error) {
-    problem = `stir could not check the baseline: ${error instanceof Error ? error.message : String(error)}`;
+    problem = `stir could not check the baseline: ${errorText(error)}`;
   }
   if (problem === null) {
     decide("allowed");
@@ -215,7 +279,7 @@ export async function launch(io: Io): Promise<void> {
   deny(io, `stir refused to start the implementer. ${problem}`);
 }
 
-const GUARDED = /^(stir:)?(implementer|reviewer)$/;
+const GUARDED = /^(stir:)?(implementer|test-writer|test-list-reviewer|test-code-reviewer|impl-code-reviewer)$/;
 const GIT_WRITE =
   /\bgit\s+(?:-[Cc]\s+\S+\s+|-\S+\s+)*(add|commit|reset|checkout|switch|restore|stash|rebase|merge|push|pull|rm|mv|cherry-pick|revert|update-ref|tag|clean|am|apply|worktree|branch\s+-[dDmMcC])\b/;
 const STIRCTL = /\bstirctl\b/;
@@ -240,8 +304,9 @@ export async function stopReminder(io: Io): Promise<void> {
   const cwd = hookCwd(input, io);
   const decide = (decision: string) => logHook(cwd, { tag: "stop-reminder", decision, env: environment(), input });
 
-  if (!IMPLEMENTER.test(input.agent_type ?? "")) {
-    decide("ignored: not the implementer");
+  const role = roleOf(input.agent_type);
+  if (role === null) {
+    decide("ignored: not the implementer nor the test writer");
     return;
   }
   if (input.last_assistant_message === undefined) {
@@ -259,7 +324,63 @@ export async function stopReminder(io: Io): Promise<void> {
   io.stdout.write(
     JSON.stringify({
       decision: "block",
-      reason: `Your work is not handed back yet. Call the SubagentHandback tool with your report.\n\n${CONTRACT}`,
+      reason: `Your work is not handed back yet. Call the SubagentHandback tool with your report.\n\n${CONTRACTS[role]}`,
+    }),
+  );
+}
+
+const REVIEWED_CHECKS: Record<string, { kind: CheckKind; intro: string }> = {
+  "test-code-reviewer": {
+    kind: "test-writer",
+    intro:
+      "These checks run on the tests before any implementation exists, and they passed on the code you review. " +
+      "They do not run the tests: the tests are red by design until the implementation is written.",
+  },
+  "impl-code-reviewer": {
+    kind: "implementer",
+    intro: "These checks gate the implementation, and they passed on the code you review.",
+  },
+};
+
+function checksContext(intro: string, saved: SavedChecks, fresh: boolean): string {
+  const results = saved.outputs
+    .map((check) => `### ${check.name}\n\nCommand: \`${check.run}\`\n\n\`\`\`\n${check.output === "" ? "(no output)" : check.output}\n\`\`\``)
+    .join("\n\n");
+  const status = fresh
+    ? `${intro} Do not run them again: what they cover is settled, and a finding about it is not needed.`
+    : "These checks of the project passed on an earlier state of the code: the code changed since. " +
+      "Their results may not hold for the code you review: run a check again if a finding depends on it.";
+  return (
+    `## The checks of the project\n\n${status}\n\n` +
+    "Each check below shows its name and command, as configured in the project, and the end of its output: " +
+    "a line `[N lines cut]` at the top means the earlier lines were left out.\n\n" +
+    results
+  );
+}
+
+export async function reviewContext(io: Io): Promise<void> {
+  const input = await readInput(io);
+  const cwd = hookCwd(input, io);
+  const decide = (decision: string) => logHook(cwd, { tag: "review-context", decision, agent_type: input.agent_type });
+  const reviewer = REVIEWED_CHECKS[String(input.agent_type ?? "").replace(/^stir:/, "")];
+  if (reviewer === undefined) return;
+  let saved: SavedChecks | null;
+  let fresh: boolean;
+  try {
+    saved = readChecks(cwd, reviewer.kind);
+    fresh = saved !== null && saved.tree === currentTree(cwd);
+  } catch (error) {
+    decide(`skipped: ${errorText(error)}`);
+    return;
+  }
+  if (saved === null || saved.outputs.length === 0) {
+    decide("skipped: no check results");
+    return;
+  }
+  decide(fresh ? "injected" : "injected: stale");
+  io.stdout.write(
+    JSON.stringify({
+      hookSpecificOutput: { hookEventName: "SubagentStart", additionalContext: checksContext(reviewer.intro, saved, fresh) },
     }),
   );
 }

@@ -1,27 +1,41 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { gitDir, repoRoot } from "./git.ts";
+import { gitDir, repoRoot, workTree } from "./git.ts";
 
-export type ItemState = {
-  item: string;
-  branch: string;
-  base: string;
+export type Contract = {
   baseline: string;
   tests: string[];
+  protect: string[];
+};
+
+export type BatchState = Contract & {
+  batch: string;
+  branch: string;
+  base: string;
 };
 
 export type Check = { name: string; run: string };
+
+export type CheckOutput = Check & { output: string };
+
+export type CheckKind = "test-writer" | "implementer";
+
+export type SavedChecks = { tree: string; outputs: CheckOutput[] };
+
+export const LOCAL_CONFIG_PATH = ".claude/stir.local.json";
 
 export type Config = {
   protected: string[];
   listTests?: string;
   implementerChecks: Check[];
-  startChecks: Check[];
+  testWriterChecks: Check[];
   minReviewRounds: number;
   maxReviewRounds: number;
+  maxListReviewRounds: number;
+  testListDir: string;
 };
 
-export const DEFAULTS = { minReviewRounds: 2, maxReviewRounds: 5 };
+export const DEFAULTS = { minReviewRounds: 1, maxReviewRounds: 5, maxListReviewRounds: 3, testListDir: "context/tests" };
 
 export function configFile(cwd: string): string {
   const root = repoRoot(cwd);
@@ -36,23 +50,45 @@ export function stateDir(cwd: string): string {
   return join(gitDir(cwd), "stir");
 }
 
-function itemFile(cwd: string): string {
-  return join(stateDir(cwd), "item.json");
+function batchFile(cwd: string): string {
+  return join(stateDir(cwd), "batch.json");
 }
 
-export function readItem(cwd: string): ItemState | null {
-  const file = itemFile(cwd);
+export function readBatch(cwd: string): BatchState | null {
+  const file = batchFile(cwd);
   if (!existsSync(file)) return null;
-  return JSON.parse(readFileSync(file, "utf8")) as ItemState;
+  return JSON.parse(readFileSync(file, "utf8")) as BatchState;
 }
 
-export function writeItem(cwd: string, state: ItemState): void {
+export function writeBatch(cwd: string, state: BatchState): void {
   mkdirSync(stateDir(cwd), { recursive: true });
-  writeFileSync(itemFile(cwd), JSON.stringify(state, null, 2) + "\n");
+  writeFileSync(batchFile(cwd), JSON.stringify(state, null, 2) + "\n");
 }
 
-export function clearItem(cwd: string): void {
-  rmSync(itemFile(cwd), { force: true });
+function checksFile(cwd: string, kind: CheckKind): string {
+  return join(stateDir(cwd), "checks", `${kind}.json`);
+}
+
+export function currentTree(cwd: string): string {
+  return workTree(cwd, [LOCAL_CONFIG_PATH]);
+}
+
+export function saveChecks(cwd: string, kind: CheckKind, outputs: CheckOutput[]): void {
+  const file = checksFile(cwd, kind);
+  mkdirSync(join(stateDir(cwd), "checks"), { recursive: true });
+  const saved: SavedChecks = { tree: currentTree(cwd), outputs };
+  writeFileSync(file, JSON.stringify(saved, null, 2) + "\n");
+}
+
+export function readChecks(cwd: string, kind: CheckKind): SavedChecks | null {
+  const file = checksFile(cwd, kind);
+  if (!existsSync(file)) return null;
+  return JSON.parse(readFileSync(file, "utf8")) as SavedChecks;
+}
+
+export function clearBatch(cwd: string): void {
+  rmSync(batchFile(cwd), { force: true });
+  rmSync(join(stateDir(cwd), "checks"), { recursive: true, force: true });
   rmSync(join(stateDir(cwd), "agents"), { recursive: true, force: true });
 }
 
@@ -71,9 +107,12 @@ export function writeCounter(cwd: string, agentId: string, name: string, value: 
 export function readConfig(cwd: string): Config {
   const file = configFile(cwd);
   if (!existsSync(file)) throw new StirError(`no configuration: ${file} is missing, run /stir:setup`);
-  const config = JSON.parse(readFileSync(file, "utf8")) as Partial<Config> & { checks?: unknown };
+  const config = JSON.parse(readFileSync(file, "utf8")) as Partial<Config> & { checks?: unknown; startChecks?: unknown };
   if (config.checks !== undefined) {
     throw new StirError(`${file}: "checks" is now "implementerChecks": rename it`);
+  }
+  if (config.startChecks !== undefined) {
+    throw new StirError(`${file}: "startChecks" is now "testWriterChecks": rename it`);
   }
   if (!Array.isArray(config.protected) || config.protected.length === 0) {
     throw new StirError(`${file}: "protected" must list at least one glob`);
@@ -83,7 +122,24 @@ export function readConfig(cwd: string): Config {
   if (!Number.isInteger(minReviewRounds) || minReviewRounds < 1 || !Number.isInteger(maxReviewRounds) || maxReviewRounds < minReviewRounds) {
     throw new StirError(`${file}: "minReviewRounds" must be an integer of at least 1, "maxReviewRounds" one of at least "minReviewRounds"`);
   }
-  return { protected: config.protected, listTests: config.listTests, implementerChecks: config.implementerChecks ?? [], startChecks: config.startChecks ?? [], minReviewRounds, maxReviewRounds };
+  const maxListReviewRounds = config.maxListReviewRounds ?? DEFAULTS.maxListReviewRounds;
+  if (!Number.isInteger(maxListReviewRounds) || maxListReviewRounds < 1) {
+    throw new StirError(`${file}: "maxListReviewRounds" must be an integer of at least 1`);
+  }
+  const testListDir = config.testListDir ?? DEFAULTS.testListDir;
+  if (typeof testListDir !== "string" || testListDir.trim() === "") {
+    throw new StirError(`${file}: "testListDir" must be a path`);
+  }
+  return {
+    protected: config.protected,
+    listTests: config.listTests,
+    implementerChecks: config.implementerChecks ?? [],
+    testWriterChecks: config.testWriterChecks ?? [],
+    minReviewRounds,
+    maxReviewRounds,
+    maxListReviewRounds,
+    testListDir,
+  };
 }
 
 export function logHook(cwd: string, entry: Record<string, unknown>): void {

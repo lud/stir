@@ -9,9 +9,11 @@ const FULL = {
     { name: "tests", run: "node --test" },
     { name: "types", run: "tsc --noEmit" },
   ],
-  startChecks: [{ name: "format", run: "prettier --check test" }],
+  testWriterChecks: [{ name: "format", run: "prettier --check test" }],
   minReviewRounds: 1,
   maxReviewRounds: 4,
+  maxListReviewRounds: 2,
+  testListDir: "docs/cases",
 };
 
 describe("config", () => {
@@ -23,12 +25,14 @@ describe("config", () => {
         "- Read from: `.claude/stir.json`",
         "- Protected paths (the tests): `test/**`, `fixtures/**`",
         "- Command listing the tests: `node --test --list`",
-        "- Start checks, run by `stirctl start` before it commits the tests, in order:",
+        "- Test writer checks, a FINISHED of the test writer and `stirctl start` must pass them, in order:",
         "  - format: `prettier --check test`",
-        "- Implementer checks, a FINISHED must pass them, in order:",
+        "- Implementer checks, a FINISHED of the implementer must pass them, in order:",
         "  - tests: `node --test`",
         "  - types: `tsc --noEmit`",
         "- Review rounds: at least 1, at most 4",
+        "- Test list review rounds: at most 2",
+        "- Directory of the test lists: `docs/cases`",
         "",
       ].join("\n"),
     );
@@ -37,9 +41,9 @@ describe("config", () => {
   test("shows the defaults of a minimal configuration", async () => {
     const result = await stirctl(project({ protected: ["test/**"] }), ["config"]);
     assert.match(result.stdout, /- Command listing the tests: \(none\)\n/);
-    assert.match(result.stdout, /- Start checks, run by `stirctl start` before it commits the tests, in order:\n {2}\(none\)\n/);
-    assert.match(result.stdout, /- Implementer checks, a FINISHED must pass them, in order:\n {2}\(none\)\n/);
-    assert.match(result.stdout, /- Review rounds: at least 2, at most 5\n$/);
+    assert.match(result.stdout, /- Test writer checks, a FINISHED of the test writer and `stirctl start` must pass them, in order:\n {2}\(none\)\n/);
+    assert.match(result.stdout, /- Implementer checks, a FINISHED of the implementer must pass them, in order:\n {2}\(none\)\n/);
+    assert.match(result.stdout, /- Review rounds: at least 1, at most 5\n- Test list review rounds: at most 3\n- Directory of the test lists: `context\/tests`\n$/);
   });
 
   test("prefers stir.local.json", async () => {
@@ -54,8 +58,10 @@ describe("config", () => {
     assert.equal((await stirctl(dir, ["config", "maxReviewRounds"])).stdout, "4\n");
     assert.equal((await stirctl(dir, ["config", "listTests"])).stdout, "node --test --list\n");
     assert.equal((await stirctl(dir, ["config", "protected"])).stdout, '["test/**","fixtures/**"]\n');
-    assert.equal((await stirctl(dir, ["config", "startChecks"])).stdout, '[{"name":"format","run":"prettier --check test"}]\n');
-    assert.equal((await stirctl(project({ protected: ["test/**"] }), ["config", "minReviewRounds"])).stdout, "2\n");
+    assert.equal((await stirctl(dir, ["config", "testWriterChecks"])).stdout, '[{"name":"format","run":"prettier --check test"}]\n');
+    assert.equal((await stirctl(project({ protected: ["test/**"] }), ["config", "minReviewRounds"])).stdout, "1\n");
+    assert.equal((await stirctl(project({ protected: ["test/**"] }), ["config", "testListDir"])).stdout, "context/tests\n");
+    assert.equal((await stirctl(dir, ["config", "testListDir"])).stdout, "docs/cases\n");
   });
 
   test("refuses an unknown key", async () => {
@@ -72,10 +78,14 @@ describe("config", () => {
   const invalid: [string, object, RegExp][] = [
     ["no protected path", {}, /"protected" must list at least one glob/],
     ["the former \"checks\" key", { protected: ["t/**"], checks: [] }, /"checks" is now "implementerChecks": rename it/],
+    ["the former \"startChecks\" key", { protected: ["t/**"], startChecks: [] }, /"startChecks" is now "testWriterChecks": rename it/],
     ["an empty protected list", { protected: [] }, /"protected" must list at least one glob/],
     ["a minimum of 0 review rounds", { protected: ["t/**"], minReviewRounds: 0 }, /"minReviewRounds" must be an integer of at least 1/],
     ["a fractional minimum", { protected: ["t/**"], minReviewRounds: 1.5 }, /"minReviewRounds" must be an integer/],
     ["a fractional maximum", { protected: ["t/**"], maxReviewRounds: 3.5 }, /"minReviewRounds" must be an integer/],
+    ["a list review cap of 0", { protected: ["t/**"], maxListReviewRounds: 0 }, /"maxListReviewRounds" must be an integer of at least 1/],
+    ["an empty test list directory", { protected: ["t/**"], testListDir: " " }, /"testListDir" must be a path/],
+    ["a test list directory that is not a string", { protected: ["t/**"], testListDir: 3 }, /"testListDir" must be a path/],
     ["a maximum under the minimum", { protected: ["t/**"], minReviewRounds: 3, maxReviewRounds: 2 }, /"maxReviewRounds" one of at least "minReviewRounds"/],
   ];
   for (const [name, config, message] of invalid) {

@@ -3,21 +3,53 @@
     "PreToolUse": [
       {
         "matcher": "SubagentHandback",
-        "hooks": [{ "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/bin/stirctl gate", "timeout": 900 }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/stirctl gate",
+            "timeout": 900
+          }
+        ]
       },
       {
         "matcher": "Agent",
-        "hooks": [{ "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/bin/stirctl launch" }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/stirctl launch"
+          }
+        ]
       },
       {
         "matcher": "Bash",
-        "hooks": [{ "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/bin/stirctl guard" }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/stirctl guard"
+          }
+        ]
       }
     ],
     "SubagentStop": [
       {
-        "matcher": "^stir:implementer$",
-        "hooks": [{ "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/bin/stirctl stop-reminder" }]
+        "matcher": "^stir:(implementer|test-writer)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/stirctl stop-reminder"
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "matcher": "^stir:(test-code-reviewer|impl-code-reviewer)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/stirctl review-context"
+          }
+        ]
       }
     ]
   }

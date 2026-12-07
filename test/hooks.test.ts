@@ -8,6 +8,15 @@ function bash(command: string, agent_type = "stir:implementer"): object {
   return { hook_event_name: "PreToolUse", tool_name: "Bash", agent_type, agent_id: "agent-1", tool_input: { command } };
 }
 
+const AGENTS = [
+  "stir:implementer",
+  "stir:test-writer",
+  "stir:test-list-reviewer",
+  "stir:test-code-reviewer",
+  "stir:impl-code-reviewer",
+  "impl-code-reviewer",
+];
+
 describe("guard", () => {
   const writes = [
     "git commit -m wip",
@@ -19,9 +28,9 @@ describe("guard", () => {
     "git worktree add ../x",
   ];
   for (const command of writes) {
-    test(`refuses ${JSON.stringify(command)} to the implementer and the reviewers`, async () => {
+    test(`refuses ${JSON.stringify(command)} to the agents of stir`, async () => {
       const dir = repo();
-      for (const agent of ["stir:implementer", "stir:reviewer", "reviewer"]) {
+      for (const agent of AGENTS) {
         const output = await hook(dir, "guard", bash(command, agent));
         assert.deepEqual(output?.hookSpecificOutput, {
           hookEventName: "PreToolUse",
@@ -35,7 +44,7 @@ describe("guard", () => {
         tag: "guard",
         decision: "denied",
         command,
-        agent_type: "reviewer",
+        agent_type: "impl-code-reviewer",
       });
     });
   }
@@ -86,11 +95,11 @@ describe("launch", () => {
     }
   });
 
-  test("refuses the implementer when no item is in progress", async () => {
+  test("refuses the implementer when no batch is in progress", async () => {
     const dir = project();
     assert.equal(
       reason(await hook(dir, "launch", agent("stir:implementer"))),
-      "stir refused to start the implementer. No item is in progress: run `stirctl start <item>` first. " +
+      "stir refused to start the implementer. No batch is in progress: run `stirctl start <batch>` first. " +
         "It commits the tests and records the baseline the gate checks the implementer against.",
     );
     assert.equal(lastDecision(dir), "denied");
@@ -101,12 +110,20 @@ describe("launch", () => {
     write(dir, { "test/a.test": "changed\n", "test/b.test": "new\n" });
     assert.equal(
       reason(await hook(dir, "launch", agent("stir:implementer"))),
-      `stir refused to start the implementer. The tests changed since the baseline ${head(dir).slice(0, 12)}:\n` +
+      `stir refused to start the implementer. The protected files changed since the baseline ${head(dir).slice(0, 12)}:\n` +
         "M\ttest/a.test\n??\ttest/b.test\n\n" +
         "Run `stirctl start demo` to commit them and record a new baseline, then start the implementer. " +
         "Without it, the gate refuses the implementer's work for your changes to the tests.",
     );
     assert.equal(lastDecision(dir), "denied");
+  });
+
+  test("refuses the implementer when a path given to --protect changed", async () => {
+    const dir = project();
+    write(dir, { "test/a.test": "a\n", "docs/list.md": "- a\n" });
+    await stirctl(dir, ["start", "demo", "--protect", "docs/list.md"]);
+    write(dir, { "docs/list.md": "- b\n" });
+    assert.match(reason(await hook(dir, "launch", agent("stir:implementer"))) ?? "", /M\tdocs\/list\.md/);
   });
 
   test("refuses the implementer when the baseline cannot be checked", async () => {
@@ -120,7 +137,7 @@ describe("launch", () => {
 
   test("lets other agents and tools through", async () => {
     const dir = project();
-    assert.equal(await hook(dir, "launch", agent("stir:reviewer")), null);
+    assert.equal(await hook(dir, "launch", agent("stir:test-writer")), null);
     assert.equal(await hook(dir, "launch", agent("general-purpose")), null);
     assert.equal(await hook(dir, "launch", { ...agent("stir:implementer"), tool_name: "Bash" }), null);
     assert.equal(await hook(dir, "launch", { hook_event_name: "PreToolUse", tool_name: "Agent" }), null);
@@ -150,6 +167,13 @@ describe("stop-reminder", () => {
     assert.equal((await hook(dir, "stop-reminder", stop({ agent_id: "agent-2" })))?.decision, "block");
   });
 
+  test("reminds the test writer with its contract", async () => {
+    const dir = project();
+    const output = await hook(dir, "stop-reminder", stop({ agent_type: "stir:test-writer" }));
+    assert.equal(output?.decision, "block");
+    assert.match(output?.reason ?? "", /<the lines of the batch that block you>/);
+  });
+
   test("ignores the stop that follows a handback", async () => {
     const dir = project();
     assert.equal(await hook(dir, "stop-reminder", stop({ last_assistant_message: undefined })), null);
@@ -159,7 +183,7 @@ describe("stop-reminder", () => {
   test("ignores other agents", async () => {
     const dir = project();
     assert.equal(await hook(dir, "stop-reminder", stop({ agent_type: "" })), null);
-    assert.equal(lastDecision(dir), "ignored: not the implementer");
+    assert.equal(lastDecision(dir), "ignored: not the implementer nor the test writer");
   });
 });
 

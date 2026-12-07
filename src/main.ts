@@ -1,32 +1,42 @@
 import { existsSync } from "node:fs";
-import { relative } from "node:path";
+import { isAbsolute, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { git, gitOk, GitError, repoRoot } from "./git.ts";
-import { gate, guard, launch, log, stopReminder } from "./hooks.ts";
+import type { ParseArgsOptionsConfig } from "node:util";
+import { excluding, git, gitOk, GitError, repoRoot } from "./git.ts";
+import { gate, guard, launch, log, reviewContext, stopReminder } from "./hooks.ts";
 import type { Io } from "./io.ts";
 import { print } from "./io.ts";
 import type { Check } from "./state.ts";
-import { clearItem, configFile, readConfig, readItem, StirError, writeItem } from "./state.ts";
-import { checkProblems, listTests, verifyAll } from "./verify.ts";
+import { clearBatch, configFile, LOCAL_CONFIG_PATH, readBatch, readConfig, saveChecks, StirError, writeBatch } from "./state.ts";
+import { listTests, pathspecs, runChecks, verifyAll } from "./verify.ts";
 
 const USAGE = `Usage: stirctl <command>
 
-  start <item>                 Run the start checks, commit the tests on the work branch stir/<item>,
-                               record the baseline
+  start <batch> [--branch <name>] [--protect <path>]...
+                               Run the test writer checks, commit the tests of the batch, record
+                               the baseline. On the branch stir/<name>, created when missing, or
+                               on the current branch. --protect adds a path to the protected paths
+                               of the batch.
   verify [--baseline <sha>]    Check protected paths, test list and the implementer checks
   commit-round <message>       Commit the current changes
-  finish <message>             Squash the item into one commit and clear its state
-  status                       Show the item in progress
+  finish <message>             Squash the batch into one commit and clear its state
+  status                       Show the batch in progress
   config [<key>]               Show the configuration, or one value of it (for the skills)
 
 Hooks (read the hook input on stdin):
   gate                         PreToolUse on SubagentHandback
   launch                       PreToolUse on Agent: the implementer starts on the recorded baseline
-  stop-reminder                SubagentStop of the implementer
+  stop-reminder                SubagentStop of the implementer and the test writer
+  review-context               SubagentStart of the code reviewers: the results of the checks
   guard                        PreToolUse on Bash: read-only git for the subagents
   log --tag <tag>              Append the hook input to the log`;
 
-type Args = { positionals: string[]; values: { baseline?: string; tag?: string } };
+type Args = {
+  positionals: string[];
+  values: { baseline?: string; tag?: string; branch?: string; protect?: string[] };
+};
+
+const KEBAB = /^[a-z0-9][a-z0-9-]*$/;
 
 function requireRoot(io: Io): string {
   const root = repoRoot(io.cwd);
@@ -34,71 +44,106 @@ function requireRoot(io: Io): string {
   return root;
 }
 
-const LOCAL_CONFIG = ":(exclude).claude/stir.local.json";
-
 function staged(root: string, pathspecs: string[] = ["."]): boolean {
-  git(["add", "-A", "--", ...pathspecs, LOCAL_CONFIG], root);
+  git(["add", "-A", "--", ...pathspecs, ...excluding(LOCAL_CONFIG_PATH, root)], root);
   return !gitOk(["diff", "--cached", "--quiet"], root);
 }
 
-function start(io: Io, { positionals }: Args): number {
-  const item = positionals[0];
-  if (!item || !/^[a-z0-9][a-z0-9-]*$/.test(item)) {
-    throw new StirError("start needs an item name in kebab-case: stirctl start <item>");
+function protectPaths(io: Io, root: string, given: string[]): { inside: string[]; outside: string[] } {
+  const inside: string[] = [];
+  const outside: string[] = [];
+  for (const path of given) {
+    const fromRoot = relative(root, resolve(io.cwd, path));
+    if (fromRoot === "" || fromRoot.startsWith("..") || isAbsolute(fromRoot)) outside.push(path);
+    else inside.push(fromRoot);
+  }
+  return { inside, outside };
+}
+
+function targetBranch(current: string, name: string | undefined): string {
+  if (name === undefined) {
+    if (current === "") throw new StirError("HEAD is detached: switch to a branch, or give --branch <name>");
+    return current;
+  }
+  if (!KEBAB.test(name)) throw new StirError("--branch needs a name in kebab-case: the branch is stir/<name>");
+  return `stir/${name}`;
+}
+
+function start(io: Io, { positionals, values }: Args): number {
+  const batch = positionals[0];
+  if (!batch || !KEBAB.test(batch)) {
+    throw new StirError("start needs a batch name in kebab-case: stirctl start <batch>");
   }
   const root = requireRoot(io);
   const config = readConfig(root);
-  const existing = readItem(root);
-  if (existing !== null && existing.item !== item) {
-    throw new StirError(`item "${existing.item}" is in progress: finish it first`);
+  const existing = readBatch(root);
+  if (existing !== null && existing.batch !== batch) {
+    throw new StirError(`batch "${existing.batch}" is in progress: finish it first`);
   }
   if (!gitOk(["rev-parse", "--verify", "HEAD"], root)) {
     throw new StirError("the repository has no commit yet");
   }
-  const branch = existing?.branch ?? `stir/${item}`;
-  const switching = git(["branch", "--show-current"], root).trim() !== branch;
-  if (switching) {
-    if (existing !== null) throw new StirError(`switch back to ${branch} first`);
-    if (gitOk(["rev-parse", "--verify", `refs/heads/${branch}`], root)) {
-      throw new StirError(`branch ${branch} already exists`);
-    }
+  const current = git(["branch", "--show-current"], root).trim();
+  const branch = targetBranch(current, values.branch);
+  if (existing !== null && (branch !== existing.branch || current !== existing.branch)) {
+    throw new StirError(`batch "${batch}" is in progress on ${existing.branch}: switch back to it first`);
   }
-  if (existing === null && git(["status", "--porcelain", "--", ".", LOCAL_CONFIG], root).trim() === "") {
+  if (existing === null && git(["status", "--porcelain", "--", ".", ...excluding(LOCAL_CONFIG_PATH, root)], root).trim() === "") {
     throw new StirError("nothing to commit: write the tests first");
   }
-  const problems = checkProblems(config.startChecks, root);
+  const { problems, outputs } = runChecks(config.testWriterChecks, root);
   if (problems.length > 0) {
-    print(io, `FAILED\n\n${problems.join("\n\n")}\n\nNothing was committed: fix it, then run \`stirctl start ${item}\` again.`);
+    print(io, `FAILED\n\n${problems.join("\n\n")}\n\nNothing was committed: fix it, then run \`stirctl start ${batch}\` again.`);
     return 1;
   }
-  if (switching) git(["switch", "-c", branch], root);
+  if (branch !== current) {
+    const exists = gitOk(["rev-parse", "--verify", `refs/heads/${branch}`], root);
+    git(exists ? ["switch", "-q", branch] : ["switch", "-q", "-c", branch], root);
+  }
+  const { inside, outside } = protectPaths(io, root, values.protect ?? []);
+  const protect = [...new Set([...(existing?.protect ?? []), ...inside])];
   const base = existing?.base ?? git(["rev-parse", "HEAD"], root).trim();
-  const scope = existing === null ? ["."] : config.protected.map((glob) => `:(glob)${glob}`);
+  const scope = existing === null ? ["."] : pathspecs(config, protect);
   if (staged(root, scope)) {
-    git(["commit", "-q", "-m", existing ? `test(${item}): update the tests` : `test(${item}): add the tests`], root);
+    git(["commit", "-q", "-m", existing ? `test(${batch}): update the tests` : `test(${batch}): add the tests`], root);
   }
   const baseline = git(["rev-parse", "HEAD"], root).trim();
   const tests = listTests(config, root);
-  writeItem(root, { item, branch, base, baseline, tests });
-  print(io, `item: ${item}\nbranch: ${branch}\nbase: ${base}\nbaseline: ${baseline}\ntests listed: ${config.listTests ? tests.length : "not available"}`);
+  writeBatch(root, { batch, branch, base, baseline, tests, protect });
+  saveChecks(root, "test-writer", outputs);
+  print(
+    io,
+    [
+      `batch: ${batch}`,
+      `branch: ${branch}`,
+      `base: ${base}`,
+      `baseline: ${baseline}`,
+      `protected besides the tests: ${protect.length > 0 ? protect.join(", ") : "(none)"}`,
+      ...(outside.length > 0 ? [`ignored, outside the repository: ${outside.join(", ")}`] : []),
+      `tests listed: ${config.listTests ? tests.length : "not available"}`,
+    ].join("\n"),
+  );
   print(io, `\nKeep the baseline: check every FINISHED with \`stirctl verify --baseline ${baseline}\`.`);
-  print(io, `Reviewers review the whole item, tests included: \`${base.slice(0, 12)}..HEAD\`.`);
+  print(io, `The test code reviewer reviews the tests of the batch: \`${base.slice(0, 12)}..${baseline.slice(0, 12)}\`.`);
+  print(io, `The impl code reviewer reviews the whole batch, tests included: \`${base.slice(0, 12)}..HEAD\`.`);
   return 0;
 }
 
 function verify(io: Io, { values }: Args): number {
   const root = requireRoot(io);
   const config = readConfig(root);
-  const item = readItem(root);
+  const state = readBatch(root);
   const given = values.baseline;
-  const baseline = given ?? item?.baseline;
+  const baseline = given ?? state?.baseline;
   if (!baseline) throw new StirError("no baseline: give --baseline <sha>");
   const problems: string[] = [];
-  if (given && item && !item.baseline.startsWith(given) && !given.startsWith(item.baseline)) {
-    problems.push(`The recorded baseline ${item.baseline} differs from ${given}: the state file was changed.`);
+  if (given && state && !state.baseline.startsWith(given) && !given.startsWith(state.baseline)) {
+    problems.push(`The recorded baseline ${state.baseline} differs from ${given}: the state file was changed.`);
   }
-  problems.push(...verifyAll(config, baseline, item?.tests ?? [], root));
+  const checks = verifyAll(config, { baseline, tests: state?.tests ?? [], protect: state?.protect ?? [] }, root);
+  problems.push(...checks.problems);
   if (problems.length === 0) {
+    saveChecks(root, "implementer", checks.outputs);
     print(io, "OK");
     return 0;
   }
@@ -122,15 +167,15 @@ function finish(io: Io, { positionals }: Args): void {
   const message = positionals.join(" ").trim();
   if (message === "") throw new StirError("finish needs the message of the commit");
   const root = requireRoot(io);
-  const item = readItem(root);
-  if (item === null) throw new StirError("no item in progress");
+  const state = readBatch(root);
+  if (state === null) throw new StirError("no batch in progress");
   if (git(["status", "--porcelain"], root).trim() !== "") {
     throw new StirError("the working tree has changes: commit the round first");
   }
-  git(["reset", "--soft", item.base], root);
+  git(["reset", "--soft", state.base], root);
   git(["commit", "-q", "-m", message], root);
-  clearItem(root);
-  print(io, `${git(["rev-parse", "HEAD"], root).trim()} on ${item.branch}`);
+  clearBatch(root);
+  print(io, `${git(["rev-parse", "HEAD"], root).trim()} on ${state.branch}`);
 }
 
 function config(io: Io, { positionals }: Args): void {
@@ -155,23 +200,25 @@ function config(io: Io, { positionals }: Args): void {
       `- Read from: \`${file}\``,
       `- Protected paths (the tests): ${values.protected.map((glob) => `\`${glob}\``).join(", ")}`,
       `- Command listing the tests: ${values.listTests ? `\`${values.listTests}\`` : "(none)"}`,
-      `- Start checks, run by \`stirctl start\` before it commits the tests, in order:\n${list(values.startChecks)}`,
-      `- Implementer checks, a FINISHED must pass them, in order:\n${list(values.implementerChecks)}`,
+      `- Test writer checks, a FINISHED of the test writer and \`stirctl start\` must pass them, in order:\n${list(values.testWriterChecks)}`,
+      `- Implementer checks, a FINISHED of the implementer must pass them, in order:\n${list(values.implementerChecks)}`,
       `- Review rounds: at least ${values.minReviewRounds}, at most ${values.maxReviewRounds}`,
+      `- Test list review rounds: at most ${values.maxListReviewRounds}`,
+      `- Directory of the test lists: \`${values.testListDir}\``,
     ].join("\n"),
   );
 }
 
 function status(io: Io): void {
-  const item = readItem(requireRoot(io));
-  print(io, item === null ? "no item in progress" : JSON.stringify(item, null, 2));
+  const state = readBatch(requireRoot(io));
+  print(io, state === null ? "no batch in progress" : JSON.stringify(state, null, 2));
 }
 
-type Command = { options?: "baseline" | "tag"; run: (io: Io, args: Args) => number | void | Promise<void> };
+type Command = { options?: ParseArgsOptionsConfig; run: (io: Io, args: Args) => number | void | Promise<void> };
 
 const COMMANDS: Record<string, Command> = {
-  start: { run: start },
-  verify: { options: "baseline", run: verify },
+  start: { options: { branch: { type: "string" }, protect: { type: "string", multiple: true } }, run: start },
+  verify: { options: { baseline: { type: "string" } }, run: verify },
   "commit-round": { run: commitRound },
   finish: { run: finish },
   status: { run: status },
@@ -179,8 +226,9 @@ const COMMANDS: Record<string, Command> = {
   gate: { run: gate },
   launch: { run: launch },
   "stop-reminder": { run: stopReminder },
+  "review-context": { run: reviewContext },
   guard: { run: guard },
-  log: { options: "tag", run: (io, { values }) => log(io, values.tag ?? "untagged") },
+  log: { options: { tag: { type: "string" } }, run: (io, { values }) => log(io, values.tag ?? "untagged") },
 };
 
 function usage(io: Io, error?: string): number {
@@ -194,8 +242,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
   if (command === undefined) return usage(io);
   let args: Args;
   try {
-    const options = command.options ? { [command.options]: { type: "string" as const } } : {};
-    args = parseArgs({ args: rest, options, allowPositionals: true, strict: true });
+    args = parseArgs({ args: rest, options: command.options ?? {}, allowPositionals: true, strict: true }) as Args;
   } catch (error) {
     return usage(io, (error as Error).message);
   }

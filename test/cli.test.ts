@@ -13,7 +13,7 @@ describe("arguments", () => {
       const result = await stirctl(repo(), argv);
       assert.equal(result.code, 2);
       assert.equal(result.stdout, "");
-      assert.match(result.stderr, /^Usage: stirctl <command>\n\n {2}start <item>/);
+      assert.match(result.stderr, /^Usage: stirctl <command>\n\n {2}start <batch>/);
     });
   }
 
