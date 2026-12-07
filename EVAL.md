@@ -647,9 +647,10 @@ tests are still in the copy's history (`a69286a`).
   99,000 tokens, 12 and 18 tests failing on the old code) and with run 4's high-effort
   first pass. The mutex copy and replay 4's worktrees are deleted: rebuild the copy from
   `~/src/mutex` at `1c09d42` with run 5's setup (libdev, excoveralls, `excuse` with the
-  uncovered blocks excused, `.libdev.exs`, `.claude/stir.json`); run 4's implementation is
-  the original commit's behaviour, re-implemented, so use the original `fdfcd0b` as the
-  green reference instead.
+  uncovered blocks excused, `.libdev.exs`, `.claude/stir.json`). Run 4's implementation,
+  the green reference of replay 4, went with the copy: use the original `fdfcd0b`, on
+  which the suites should pass but for the leaves of its three known gaps (`give_away` to
+  a waiting heir, a timed-out `await` on an owned key, a dead waiter briefly granted).
 - **Repeat run 7** (jsv error levels) from a fresh copy, with `~/src/jsv` out of reach for
   the run: run 7's list was written after reading the original commit's tests. The open
   question it answers: are the tests in proportion on a large refactor (run 7 wrote six
