@@ -55,6 +55,10 @@ Add only what the tests need to load and run: the entry points they call, failin
 behaviour to mock). No production logic, no internal structure: the code is the
 implementer's to design.
 
+Stubs compile without warnings: prefix the arguments they do not use with `_`. When a
+caller warns because a stub always raises, keep the warning off in the stub, never by
+changing the caller.
+
 Stubs add what is missing; they never remove or rewrite code that exists. When existing
 code would reach the network or another service from the tests, add the seam that keeps it
 off, and leave the code as it is.

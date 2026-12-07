@@ -135,12 +135,16 @@ file, a construct the linter rejects.
   formatter in check mode, the linter. A check that covers the test files and fails on
   them fails every `FINISHED`, whatever the implementer does: the test writer checks stop that
   before the implementer starts.
-- The test files compiling with warnings as errors, when the project treats warnings as
-  errors (`mix test --exclude test --warnings-as-errors` loads the test files without
-  running them): a warning left in a test file, the implementer cannot fix.
+- When the project treats warnings as errors, the code compiling with warnings as errors,
+  everything the test writer touches: its stubs, the test support code, the test files. A
+  warning in the test support code or a test file, the implementer cannot fix; a warning
+  in a stub, the test writer must not leave (it writes stubs that compile without
+  warnings). In Elixir that takes two checks, in this order:
+  - `MIX_ENV=test mix compile --warnings-as-errors`: compiles `lib` and the test support
+    paths of the test environment;
+  - `mix test --exclude test --warnings-as-errors`: loads the test files without running
+    them; its `--warnings-as-errors` covers the test files only.
 - Not the tests: they fail on purpose when `start` runs, the code not being written yet.
-  Not a check that compiles the production code with warnings as errors either, when the
-  stubs leave warnings (unused arguments).
 - None is fine: `testWriterChecks` is optional.
 
 ## 6. Review rounds and test lists
