@@ -639,6 +639,17 @@ tests are still in the copy's history (`a69286a`).
 
 ## Next
 
+- **Sonnet for the test writer**, never tried: the effort was measured (replay 4), not the
+  model. A replay like replay 4: run 4's brief to the test writer on the mutex FIFO batch
+  (23 leaves), twice with `model: sonnet` at medium effort, each suite run on the code
+  before the feature and on run 4's implementation, and read by two test code reviewers
+  at high. Compare with replay 4's two medium Opus suites (5.0 and 10.5 min, 57,000 and
+  99,000 tokens, 12 and 18 tests failing on the old code) and with run 4's high-effort
+  first pass. The mutex copy and replay 4's worktrees are deleted: rebuild the copy from
+  `~/src/mutex` at `1c09d42` with run 5's setup (libdev, excoveralls, `excuse` with the
+  uncovered blocks excused, `.libdev.exs`, `.claude/stir.json`); run 4's implementation is
+  the original commit's behaviour, re-implemented, so use the original `fdfcd0b` as the
+  green reference instead.
 - **Repeat run 7** (jsv error levels) from a fresh copy, with `~/src/jsv` out of reach for
   the run: run 7's list was written after reading the original commit's tests. The open
   question it answers: are the tests in proportion on a large refactor (run 7 wrote six
