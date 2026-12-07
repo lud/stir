@@ -109,10 +109,10 @@ export function readConfig(cwd: string): Config {
   if (!existsSync(file)) throw new StirError(`no configuration: ${file} is missing, run /stir:setup`);
   const config = JSON.parse(readFileSync(file, "utf8")) as Partial<Config> & { checks?: unknown; startChecks?: unknown };
   if (config.checks !== undefined) {
-    throw new StirError(`${file}: "checks" is now "implementerChecks": rename it`);
+    throw new StirError(`${file}: "checks" is now "implementerChecks": please rename it`);
   }
   if (config.startChecks !== undefined) {
-    throw new StirError(`${file}: "startChecks" is now "testWriterChecks": rename it`);
+    throw new StirError(`${file}: "startChecks" is now "testWriterChecks": please rename it`);
   }
   if (!Array.isArray(config.protected) || config.protected.length === 0) {
     throw new StirError(`${file}: "protected" must list at least one glob`);

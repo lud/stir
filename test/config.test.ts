@@ -77,8 +77,8 @@ describe("config", () => {
 
   const invalid: [string, object, RegExp][] = [
     ["no protected path", {}, /"protected" must list at least one glob/],
-    ["the former \"checks\" key", { protected: ["t/**"], checks: [] }, /"checks" is now "implementerChecks": rename it/],
-    ["the former \"startChecks\" key", { protected: ["t/**"], startChecks: [] }, /"startChecks" is now "testWriterChecks": rename it/],
+    ["the former \"checks\" key", { protected: ["t/**"], checks: [] }, /"checks" is now "implementerChecks": please rename it/],
+    ["the former \"startChecks\" key", { protected: ["t/**"], startChecks: [] }, /"startChecks" is now "testWriterChecks": please rename it/],
     ["an empty protected list", { protected: [] }, /"protected" must list at least one glob/],
     ["a minimum of 0 review rounds", { protected: ["t/**"], minReviewRounds: 0 }, /"minReviewRounds" must be an integer of at least 1/],
     ["a fractional minimum", { protected: ["t/**"], minReviewRounds: 1.5 }, /"minReviewRounds" must be an integer/],
