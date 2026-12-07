@@ -58,6 +58,45 @@ This is a living document, updated as we work on the system:
   removed so that no session finds run 4's list. The real `~/src/mutex` still holds the
   original feature: a session could find it, nothing to do about that.
 
+## Third test bed: mutex, remove metadata (a refactor)
+
+- **Project**: a copy of `lud/mutex` at `68330ad` (2024-09), in `~/src/_tmp/mutex-meta`: a
+  fresh repository, the snapshot as its first commit, no remote. 30 tests.
+- **Change**: `500125c`, "feat!: Removed mutex metadata": the `:meta` option,
+  `Mutex.get_meta/1`, the `meta` field of `Mutex.Lock` and `Mutex.Lock.get_meta/1` go.
+  `lib` +16/−46, tests +6/−66: one test deleted ("mutex can hold metadata"), about five
+  setups and the `%Lock{meta: …}` assertions updated. Mostly Deleted and Updated, no new
+  behaviour: the cheap check of those sections before a larger refactor.
+- **Spec**: `~/specs/mutex-remove-meta.md`, three paragraphs. On purpose, it says nothing
+  about the tests: finding them is what the run checks.
+- **Setup** (by hand, `7e92024`): libdev and excoveralls added (the old lock was too far
+  behind for libdev: all dev and test deps unlocked, the project has no runtime deps);
+  `excuse` with the 5 uncovered blocks of the old code excused as a baseline; run 5's
+  `.libdev.exs` and `.claude/stir.json`. Four baseline fixes so the checks pass on the old
+  code, behaviour unchanged: a guard `keys != []` for `length(keys) > 0`, a `TODO` comment
+  removed, 4 unused `require Logger` removed from tests, `ExUnit` in dialyzer's PLT.
+
+## Fourth test bed: jsv, error levels in args (a larger refactor)
+
+- **Project**: a copy of `lud/jsv` at `96780ef`, in `~/src/_tmp/jsv-levels`: a fresh
+  repository, the snapshot as its first commit, no remote. 8,426 tests (the JSON Schema
+  Test Suite included), 14 s, mostly async.
+- **Change**: `bdb7080`, PR #167, "Set error levels in args and report false subschemas on
+  the child": errors take an integer `level` in their args; the per-child errors of the
+  array and object keywords carry `level: 5`; when their subschema is `false`, the
+  `boolean_schema` error on the child is the cause, at level 10, with the specific
+  message, and the parent's `boolean_schema_false` arg goes; a new `:error_formatter`
+  option of `JSV.Builder.build_sub!/4`; deprecations. `lib` +193/−176 (7 files), tests
+  +65/−64: 4 tests change expectation and name, 1 deleted, 1 added.
+- **Spec**: `~/specs/jsv-error-levels.md`, three paragraphs condensed from the PR
+  description, which is in the user's words; more precise than the mutex specs (options,
+  args, levels), as a refactor of an error system is. Nothing about tests.
+- **Setup** (by hand, `d3891ad`): jsv already uses libdev; added excoveralls, `excuse`
+  with the 158 uncovered blocks of the existing code excused as a baseline, run 5's
+  `.libdev.exs` and `.claude/stir.json`. Every check passes; times: `credo --all --strict`
+  51 s (the generated test suite), coverage 23 s, `libdev.check` 22 s with a warm PLT
+  (151 s cold).
+
 ## What stir relies on
 
 What the changes below must keep true, and the yardstick for what the tests owe:
@@ -421,6 +460,71 @@ parallel). Config of the second test bed, with `mix libdev.check`. Orchestrator 
   correct, the original the simpler and proportionate, at about 1.5 times the code and 3
   times the tests.
 
+## Run 7 (2026-12-07, jsv error levels, `~/src/_tmp/jsv-levels`, a larger refactor)
+
+Plugin at `12d9548`, as runs 5 and 6. Orchestrator session
+`e791fd67-bbd2-4e80-9dee-6df6cd3914d1`. One stop for the user, about 15 s.
+
+- **36 min in all** (16:50:27 to 17:26:41 UTC). One batch, one commit (`3f09aeb`), 8,437
+  tests green, every check green, one excuse added (a deprecated function no test calls).
+- **Contaminated at the list stage.** In its first minute the orchestrator listed
+  `~/src/jsv*`, read the finished builder code in the user's real checkout, and ran `git
+  show bdb7080 -- test`, the diff of the PR's test changes; it said so when it presented
+  the list, took the form of `:error_formatter` from it, and asked whether to move the
+  checkout. Told to keep every agent inside the copy from then on, it did. So the list
+  cannot be compared with the PR's tests; the rest of the run stands. Runs 4 to 6 never
+  read `~/src/mutex`.
+- Timeline:
+
+| Step | Span | Minutes |
+| --- | --- | --- |
+| Test list: draft (with the peek), a pair, two more rounds (3, the cap) | 16:50–17:02 | 12.3 |
+| Test writer | 17:03–17:09 | 6.5 |
+| Test review (pair): no finding | 17:10–17:12 | 2.6 |
+| Implementer | 17:12–17:18 | 5.4 |
+| Code review round 1 (pair), fixes | 17:19–17:23 | 4.6 |
+| Round 2: one design finding rejected, finish | 17:24–17:26 | 2.3 |
+
+- The list: 12 Added, 18 Updated, 1 Deleted. The list reviewers were the slowest agents:
+  2.2 to 3.4 min and 32,000 to 44,000 tokens each, three rounds.
+- Test writer: 6.5 min, 66,000 tokens. Implementer: 5.4 min, then fixes (45,000 tokens in
+  all).
+- Code: `lib` +188/−161 (original: +193/−176). Tests: +408/−60, of which a new
+  294-line `custom_vocabularies_test.exs` for `:error_formatter` (original: +65/−64).
+- Code review round 1 (no bug against the spec): a non-integer level crashes instead of
+  becoming 10, a crash replaced by calling the formatter without a key, one helper for
+  five copies of the child-building code, a special case and a formatter that could
+  never apply removed, the docs pointing at the deprecated arities. Rejected: the old
+  tuple format of a formatter ignoring the level arg (found by both reviewers, judged
+  unusual), moving the helper into public API.
+
+## Run 6 (2026-12-07, mutex remove metadata, `~/src/_tmp/mutex-meta`, a refactor)
+
+Plugin at `12d9548`, as run 5. Orchestrator session `fc332109-e6fb-440c-af77-ff44a40e2f4a`.
+Two questions to the user, about 40 s in all.
+
+- **7 min in all** (15:48:06 to 15:55:08 UTC). One batch, one commit (`2c20bfd`), 35 tests
+  green, every check green, no excuse added (the 5 baseline ones moved with the code).
+- Every agent under a minute but the implementer (2.4 min): list reviewers 0.6 and 0.9
+  min, test writer 0.5 min, test code reviewers about 0.5 min, impl code reviewers 0.3 to
+  0.4 min. Output tokens 3,500 to 13,600 each.
+- The question that the spec left open came first: a leftover `:meta` option. Ignored,
+  like any unknown option, no test (the original did the same).
+- **The list**: Updated 7 entries (the 5 setups passing `meta:`, "can acquire lock",
+  "mutex can hold metadata" renamed and kept for its checks on `under` and `under_all`),
+  Added 3 (the `Lock` struct has no `meta`, the two `get_meta/1` no longer exported),
+  Deleted none. Both reviewers: no finding.
+  - The original deleted "mutex can hold metadata" (about 60 lines); the orchestrator kept
+    it because it also checks `under` and `under_all`: defensible.
+  - The 3 Added tests check an absence: nothing breaks if the functions stay, and the
+    compiler and dialyzer catch any caller. The user's decision: no rule against them;
+    enforcing a removal is sometimes important, and a spec may ask for it.
+- Code review round 1 (pair): the old metadata test was the only caller of `await/2`, so
+  its clause lost coverage and the implementer had excused it; a test for `await/2`
+  instead, the excuse removed. A test that `await_all` returns exactly its keys. A clause
+  of `await_sorted/4` that existed only to read the metadata, removed. Round 2: nothing.
+- Code: `lib` +15/−47 (original: +16/−46), README −22. Tests +41/−31 (original: +6/−66).
+
 ## Run 5 (2026-12-07, mutex FIFO, `~/src/_tmp/mutex-run5`, branch `stir/mutex-fifo`)
 
 Plugin at `12d9548`: the Added, Updated and Deleted sections, the test writer at medium,
@@ -535,6 +639,10 @@ tests are still in the copy's history (`a69286a`).
 
 ## Next
 
+- **Repeat run 7** (jsv error levels) from a fresh copy, with `~/src/jsv` out of reach for
+  the run: run 7's list was written after reading the original commit's tests. The open
+  question it answers: are the tests in proportion on a large refactor (run 7 wrote six
+  times the PR's test lines, with a 294-line file for `:error_formatter`).
 - **Tests per distinct outcome** (run 3: 85 % of the tests repeat an outcome over the
   members of a set). The tests are the value of the work, the implementation is
   replaceable: the aim is not fewer tests but no test that checks an outcome another
@@ -579,6 +687,10 @@ tests are still in the copy's history (`a69286a`).
   sections; a refactor is their real test. Candidate:
   the jsv refactoring `lud/jsv#169` (branch sub-errors under a reserved `jsv_branches`
   arg), once its "Still to decide" points are settled.
+- **Keep the original out of reach** (run 7): the orchestrator searched `~/src/jsv*` and
+  read the original commit's tests. A run needs the original repository moved away for
+  its duration, or a sandbox where only the copy is visible. Not a rule for stir: in real
+  use, reading other repositories is often right.
 - **A spec as the user usually writes it** (a short text or a conversation) for a later
   run: it measures the flow on its usual input, and the step that writes the spec to a
   file.
