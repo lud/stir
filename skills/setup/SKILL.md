@@ -48,6 +48,14 @@ The globs of the files the implementer must not change: the tests, and what they
 propose them. The gate compares them with the commit of the tests, so a glob too narrow
 lets the implementer edit a test, and a glob too wide forbids it to write code it needs.
 
+- Elixir: `test/**` covers the test files, `test/support/`, `test/test_helper.exs` and the
+  fixtures.
+- TypeScript and JavaScript: the tests often sit next to the code, so `test/**` alone
+  misses them: `src/**/*.test.ts`, `src/**/*.spec.ts`, `**/__tests__/**`, the
+  `__snapshots__` directories, and the setup files the test runner loads (`setupFiles` in
+  `vitest.config.ts`, `setupFilesAfterEach` in the Jest configuration). Adapt the
+  extensions (`.tsx`, `.js`, `.mts`) to the project.
+
 The excuse file (`test-excuses.txt`) and the coverage configuration (`coveralls.json`,
 the coverage section of `pyproject.toml`, ...) stay out of the protected paths, even
 though they decide whether the coverage check passes. The implementer edits them by design:
@@ -56,7 +64,9 @@ changes move or make stale. Protected, a stale excuse would fail the coverage ch
 no way for the implementer to fix it. The orchestrator holds it to account instead: it
 checks every excuse and coverage setting the implementer changed, and the reviewers see
 them in the diff they review. When the user or a note asks to protect these files,
-explain this.
+explain this. A test configuration that also holds the coverage settings
+(`vitest.config.ts`, `jest.config.js`) stays out of the protected paths for the same
+reason.
 
 ## 3. The command listing the tests
 
@@ -65,9 +75,16 @@ that lost a test of the baseline (a test removed, skipped, or a test module unpl
 Examples, to adapt and try:
 
 - Rust: `cargo test -- --list 2>/dev/null | sed -n 's/: test$//p'`
-- Node: `node --test --test-reporter=tap 2>/dev/null | sed -n 's/^ *# Subtest: //p'`
+- Vitest: `npx vitest list 2>/dev/null`
+- Jest: `npx jest --listTests` prints the test files, not the tests: it catches a test file
+  removed or unplugged, not a single test.
+- Node's test runner (`.ts` files included: Node strips the types):
+  `node --test --test-reporter=tap 2>/dev/null | sed -n 's/^ *# Subtest: //p'`
 - Python: `pytest --collect-only -q 2>/dev/null | grep '::'`
 - Elixir: ExUnit has no listing command; leave it out unless the project has one.
+
+With pnpm, yarn or bun, call the binaries the way the project does (`pnpm exec vitest`,
+`yarn vitest`, `bunx vitest`), here and in the checks below.
 
 Run it and show the user its output.
 
@@ -81,32 +98,65 @@ otherwise prints what the implementer must fix.
 - Tests and coverage first: `excuse check --run-coverage` when the project has a
   `test-excuses.txt` with a `coverage_command` (the `excuse` skill sets it up), otherwise
   the test command. Its output must show the failing tests: with `excuse`, the coverage
-  command writes the test results on stderr.
+  command writes the test results on stderr. A test command runs once and exits: `vitest
+  run`, not `vitest`, which watches the files when started from a terminal; no `--watch`.
   When `excuse` is new to the project, the existing code likely has uncovered lines, and
   the check fails before the implementer writes anything. Show the user what `excuse
   check` reports and ask: excuse them all now with one reason (a baseline to clear later),
   sort them now (test, remove or excuse each), or check the tests only until they are
   cleared.
-- Then what the project runs before a commit: a formatter in check mode, a linter, a type
-  checker, a static analysis, a task of the project that runs several of them. Find them
-  wherever the project keeps them, as a rule of thumb: the CI configuration, a task runner
-  when there is one (`just`, `make`, npm scripts, mix aliases, ...), pre-commit hooks, the
-  contributing docs. Projects differ: when none of these says, ask the user. A project
-  task that also runs the tests runs them twice: propose its steps without the tests, as
-  separate checks so a failure names its check. Slow checks (type checker, security scan)
-  can stay with CI, for faster handbacks: offer it. Ask the user for others.
-- In Elixir, the code compiling with warnings as errors is one of the checks, whatever
-  the project does in its CI: `mix compile --warnings-as-errors`, as its own check, before
-  the static analysis.
+- Then what the project runs before a commit: a compiler or type checker, a formatter in
+  check mode, a linter, a static analysis, a task of the project that runs several of
+  them. Find them wherever the project keeps them, as a rule of thumb: the CI
+  configuration, a task runner when there is one (`just`, `make`, the `scripts` of
+  `package.json`, mix aliases, ...), pre-commit hooks (`.husky/`, `lint-staged`,
+  `.pre-commit-config.yaml`), the contributing docs. Projects differ: when none of these
+  says, ask the user. A project task that also runs the tests runs them twice: propose its
+  steps without the tests, as separate checks so a failure names its check. Slow checks
+  (Dialyzer, a security scan) can stay with CI, for faster handbacks: offer it. Ask the
+  user for others. The usual ones are below.
 - A check must not write into the protected paths: a formatter that rewrites the tests
   makes the gate refuse every handback. Prefer check modes (`mix format
-  --check-formatted`, `cargo fmt --check`).
+  --check-formatted`, `prettier --check`, `cargo fmt --check`). A task of the project
+  often writes: `mix format`, `eslint --fix`, an npm `format` or `lint:fix` script, a
+  `lint-staged` setup. Propose the tool it calls, in check mode.
 - Name each check by what it covers, not by its command: the agents read the names. The
   code reviewers get the names, commands and output of the checks that passed, and leave
-  what they cover alone. `mix libdev.check` says little to an agent; `"static checks:
-  compiler warnings, credo, format, docs, dialyzer"` says what is settled. For a task that
-  runs several tools, read what it runs (its help, its definition, its configuration) and
-  list them in the name: stir only prints the name, it knows nothing of the command.
+  what they cover alone. A task of the project says little to an agent: `npm run lint`,
+  `mix check`, `make ci`, `mix libdev.check`. `"static checks: compiler warnings, credo,
+  format, docs, dialyzer"` or `"lint: eslint with the typescript-eslint rules, no
+  warnings"` says what is settled. For a task that runs several tools, read what it runs
+  (its help, its definition, its configuration) and list them in the name: stir only
+  prints the name, it knows nothing of the command.
+
+In Elixir:
+
+- `mix compile --warnings-as-errors`: always one of the checks, whatever the project does
+  in its CI, as its own check, before the static analysis.
+- `mix format --check-formatted`.
+- `mix credo --strict`, or `mix credo` when the project's `.credo.exs` sets the level.
+- `mix deps.unlock --check-unused`: no dependency left in `mix.lock` that `mix.exs` no
+  longer names.
+- `mix dialyzer`: slow on its first run, which builds the PLT; offer to leave it to CI.
+- `mix sobelow --exit` in a Phoenix project that uses Sobelow.
+- The tasks that run several of them: a `precommit` or `ci` alias in `mix.exs`, `mix
+  check` (ex_check), `mix libdev.check`. The `precommit` alias of a new Phoenix project
+  runs `mix format`, which rewrites the files, and the tests: propose its other steps,
+  with `mix format --check-formatted`. `mix check` runs the tests too: `mix check --except
+  ex_unit` leaves them out.
+
+In TypeScript:
+
+- `npx tsc --noEmit`: the type checker, with the configuration the project checks with
+  (`-p tsconfig.app.json`, `tsc -b` for project references, `vue-tsc --noEmit` for Vue
+  files). Always one of the checks: Vitest, Jest with Babel or SWC, and Node strip the
+  types without checking them, so the tests pass on code that does not type check.
+- `npx eslint .`, with `--max-warnings=0` when the project fails on warnings (its CI or its
+  `lint` script says).
+- `npx prettier --check .`, or `npx biome ci .` when the project uses Biome (lint and
+  format, without writing).
+- The type checker of the framework when its files are not plain TypeScript: `astro
+  check`, `svelte-check`.
 
 Look at the hooks too: the project's (`.claude/settings.json`,
 `.claude/settings.local.json`) and those of its plugins. A `Stop` hook that checks the
@@ -141,12 +191,18 @@ file, a construct the linter rejects.
 - The code compiling with warnings as errors, everything the test writer touches: its
   stubs, the test support code, the test files. A warning in the test support code or a
   test file, the implementer cannot fix; a warning in a stub, the test writer must not
-  leave (it writes stubs that compile without warnings). In Elixir, recommend these two
-  checks, in this order:
-  - `MIX_ENV=test mix compile --warnings-as-errors`: compiles `lib` and the test support
-    paths of the test environment;
-  - `mix test --exclude test --warnings-as-errors`: loads the test files without running
-    them; its `--warnings-as-errors` covers the test files only.
+  leave (it writes stubs that compile without warnings).
+  - In Elixir, recommend these two checks, in this order:
+    - `MIX_ENV=test mix compile --warnings-as-errors`: compiles `lib` and the test support
+      paths of the test environment;
+    - `mix test --exclude test --warnings-as-errors`: loads the test files without
+      running them; its `--warnings-as-errors` covers the test files only.
+  - In TypeScript, recommend the type checker of the implementer checks, `npx tsc
+    --noEmit`, when its configuration includes the test files: a type error in a test is
+    one the implementer cannot fix, and the test runner does not report it. When the
+    configuration leaves the tests out (its `include` or `exclude`), look for the one that
+    covers them (a `tsconfig.test.json`, a `tsconfig` in `test/`), or ask the user
+    whether to add one that extends it.
 - Not the tests: they fail on purpose when `start` runs, the code not being written yet.
 - None is fine: `testWriterChecks` is optional.
 
@@ -159,18 +215,43 @@ of the test lists. Keep the defaults unless the user wants others.
 
 ## 7. Write and try
 
-Write `.claude/stir.json`, for example:
+Write `.claude/stir.json`. For example, a TypeScript project tested with Vitest, its tests
+next to the code:
+
+```json
+{
+  "protected": ["src/**/*.test.ts", "test/**"],
+  "listTests": "npx vitest list 2>/dev/null",
+  "implementerChecks": [
+    {"name": "tests and coverage", "run": "excuse check --run-coverage"},
+    {"name": "types: tsc on the code and the tests", "run": "npx tsc --noEmit"},
+    {"name": "lint: eslint with the typescript-eslint rules, no warnings", "run": "npx eslint . --max-warnings=0"},
+    {"name": "format: prettier", "run": "npx prettier --check ."}
+  ],
+  "testWriterChecks": [
+    {"name": "types: tsc on the code and the tests", "run": "npx tsc --noEmit"},
+    {"name": "lint: eslint with the typescript-eslint rules, no warnings", "run": "npx eslint . --max-warnings=0"},
+    {"name": "format: prettier", "run": "npx prettier --check ."}
+  ]
+}
+```
+
+An Elixir project:
 
 ```json
 {
   "protected": ["test/**"],
-  "listTests": "node --test --test-reporter=tap 2>/dev/null | sed -n 's/^ *# Subtest: //p'",
   "implementerChecks": [
     {"name": "tests and coverage", "run": "excuse check --run-coverage"},
-    {"name": "lint: eslint on the whole project", "run": "npx eslint ."}
+    {"name": "compiler warnings", "run": "mix compile --warnings-as-errors"},
+    {"name": "format", "run": "mix format --check-formatted"},
+    {"name": "lint: credo strict", "run": "mix credo --strict"}
   ],
   "testWriterChecks": [
-    {"name": "lint: eslint on the whole project", "run": "npx eslint ."}
+    {"name": "compiler warnings: code, stubs and test support", "run": "MIX_ENV=test mix compile --warnings-as-errors"},
+    {"name": "compiler warnings: test files", "run": "mix test --exclude test --warnings-as-errors"},
+    {"name": "format", "run": "mix format --check-formatted"},
+    {"name": "lint: credo strict", "run": "mix credo --strict"}
   ]
 }
 ```

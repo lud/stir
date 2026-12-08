@@ -28,6 +28,8 @@ not get a behaviour nobody chose: let it crash.
   is the expected behaviour for an input nobody named.
 - Where the compiler demands exhaustive handling (Rust's `match`), the arms for the cases
   no test names fail (`unreachable!`, an error), they never make up a value.
+- In TypeScript, a `switch` over a union has the cases the tests use, and its `default`
+  throws.
 - In other languages, raise on a state the tests do not name, rather than guess.
 - No default value or fallback that turns a missing or unknown input into a plausible
   result.
@@ -40,6 +42,9 @@ An error the tests name gets handled as they say; the others propagate.
   protected paths (listed in the stir configuration) nor the files the orchestrator names
   as protected, nor skip or disable a test. A gate checks this when you hand back, against
   a commit you cannot change.
+- The stubs the test writer added outside the protected paths are yours: rewrite them,
+  move them, change their types. What the tests rely on stays: the names they call, the
+  types they write out (a `u8` in an assertion stays a `u8`).
 - Write the least code that makes the tests pass. Code that no test reaches is a problem:
   remove it, or, when it must exist and no test can reach it, excuse it in
   `test-excuses.txt` and list the excuse in your report. The `excuse` skill says how (when

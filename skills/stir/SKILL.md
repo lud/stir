@@ -199,9 +199,9 @@ anchored on how the tests were written.
 
 It hands back one of:
 
-- `FINISHED`: a gate ran the test writer checks (formatter, linter) before it let the
-  report through. Read the report: the lines tested in another form than written, the
-  notes. Look at the tests.
+- `FINISHED`: a gate ran the test writer checks (formatter, linter, compiler or type
+  checker) before it let the report through. Read the report: the lines tested in another
+  form than written, the notes. Look at the tests.
 - `BLOCKED`: judge. A line is wrong or untestable as written: fix the list (a change of
   behaviour goes to the user), then resume the test writer (SendMessage) with the change.
   The spec has a gap: ask the user.

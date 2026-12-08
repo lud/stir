@@ -57,7 +57,9 @@ implementer's to design.
 
 Stubs compile without warnings: prefix the arguments they do not use with `_`. When a
 caller warns because a stub always raises, keep the warning off in the stub, never by
-changing the caller.
+changing the caller. In a typed language, a stub declares the types the tests rely on, its
+arguments and its result, and type checks: in TypeScript, `throw new Error("not
+implemented")` in a function with its return type, never `any`.
 
 Stubs add what is missing; they never remove or rewrite code that exists. When existing
 code would reach the network or another service from the tests, add the seam that keeps it
@@ -92,8 +94,6 @@ waits, and the batch is there to change it, say so in your report.
 A test of a negative behaviour ("does not send the email") can pass on the stubs: keep it
 when it will still fail on an implementation that gets it wrong, and say so in your report.
 
-Then run the formatter and the linter of the project on your files.
-
 ## Rules
 
 - Git is read-only for you: `git log`, `git show`, `git diff`, `git status`, `git blame`.
@@ -120,9 +120,10 @@ BLOCKED
 <what was tried>
 ```
 
-A `FINISHED` is checked when you hand back: the formatter and the linter of the project,
-the code compiling. The tests are not run by this check: they are red by design. When it
-is refused, the reason says what failed: fix it and hand back again.
+A `FINISHED` is checked when you hand back, by the checks the project sets for the tests:
+the formatter, the linter, the code compiling or type checking, as the project has them.
+The tests are not run by this check: they are red by design. When it is refused, the
+reason says what failed: fix it and hand back again.
 
 `BLOCKED` is for a batch you cannot test as given: a line no entry point lets you check, two
 lines that contradict each other or the spec, a question the spec leaves open that a test
