@@ -1,11 +1,17 @@
 {
   "name": "stir",
-  "owner": { "name": "lud" },
+  "owner": {
+    "name": "lud"
+  },
+  "description": "The stir plugin: implement a spec batch by batch, from a reviewed test list.",
   "plugins": [
     {
       "name": "stir",
       "source": "./",
-      "description": "Spec → Test list → Tests → Implement → Review, batch by batch: a test writer turns the reviewed test list into tests, a cheaper implementer that cannot change them writes the code, fresh reviewers check both."
+      "description": "Spec → Test list → Tests → Implement → Review, batch by batch: a test writer turns the reviewed test list into tests, a cheaper implementer that cannot change them writes the code, fresh reviewers check both.",
+      "author": {
+        "name": "lud"
+      }
     }
   ]
 }
