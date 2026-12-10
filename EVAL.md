@@ -651,23 +651,10 @@ tests are still in the copy's history (`a69286a`).
   the run: run 7's list was written after reading the original commit's tests. The open
   question it answers: are the tests in proportion on a large refactor (run 7 wrote six
   times the PR's test lines, with a 294-line file for `:error_formatter`).
-- **Tests per distinct outcome** (run 3: 85 % of the tests repeat an outcome over the
-  members of a set). The tests are the value of the work, the implementation is
-  replaceable: the aim is not fewer tests but no test that checks an outcome another
-  already checks. Sets named by kinds of outcome; one test per kind; the test writer told
-  so.
-- **Errors grouped by what the user does about them**, not by cause: a case gets its own
-  handling only when the user acts differently on it; every other failure goes through one
-  path relaying the underlying error's own message (friendlier for non-technical users,
-  still one path). "For example" in a spec is an example, not a list to complete.
-- **The judging rule reworded** along the orchestrator's analysis above: weighed against
-  the loud crash, members of an open set are not findings, behaviour the work does not
-  change is out of scope.
 - **A list reviewer without the code**: the spec and the list in its prompt, no tools. The
   list writer reads the code; the reviewer checks the list against the spec only. Run 3's
   scope creep came from the reviewers' reads. Replay on run 3's first draft (148 lines),
   against its two round-1 reviews.
-- **Domain-neutral examples** in the skills, and one that shows grouping by outcome.
 - **The test writer's cost is not the number of tests** (replay 3): 59 tests cost 211,000
   tokens, 442 cost 283,000. What it spends on: the harness and settling what each leaf
   means. Its effort is now medium (replay 4); testing guidance in `CLAUDE.md` is the next
@@ -681,20 +668,8 @@ tests are still in the copy's history (`a69286a`).
   already, so it reaches the test writer and the reviewers with no stir config. The rules
   themselves (synchronize, never sleep to force an order) belong there, not in stir.
   Should also cut what the test writer works out again on each run.
-- **Stubs that remove production code** (replay 3): the test writer deleted existing
-  working code (the HTTP call, the headers, the cookie reading) to keep red runs off the
-  network, where the seam the spec asks for was enough. Rule: stubs add what is missing,
-  never remove what exists; a seam keeps tests off the network.
-- **The batch rule**: split for size only, a minimum size per batch.
 - **The implementer's brief**: facts yes, design orders no (low priority: accepted for
   now).
-- **Run 5 on the mutex test bed**, with the sections, the test writer at medium and the
-  prompt fixes, from a fresh copy (run 4's list is on a branch of the current one).
-  Compare with run 4: 43 min, 25 tests.
-- **A change to existing behaviour**, later: the list now has `Updated` and `Deleted`
-  sections; a refactor is their real test. Candidate:
-  the jsv refactoring `lud/jsv#169` (branch sub-errors under a reserved `jsv_branches`
-  arg), once its "Still to decide" points are settled.
 - **Keep the original out of reach** (run 7): the orchestrator searched `~/src/jsv*` and
   read the original commit's tests. A run needs the original repository moved away for
   its duration, or a sandbox where only the copy is visible. Not a rule for stir: in real
@@ -710,10 +685,5 @@ tests are still in the copy's history (`a69286a`).
   3, re-judge the reviewers' effort against the new bar.
 - Maybe a coverage pass by the list writer, in its own turn: re-read the spec once against
   the draft and add the requirements it missed.
-- The test writer's effort: 246,000 output tokens in run 2, by far the largest agent. Replay
-  1 says lower effort costs reviewers their findings: measure the tests it writes at
-  medium (with the test code reviewer at high on them) before deciding.
 - Later, if still too slow: overlap the batches (the test writer writes batch N+1 while
   batch N is implemented), which needs a worktree for the test writer.
-- Run 3: same spec, from `ca93f2c`, setup then orchestrator in fresh sessions, and compare
-  with the timings above.
