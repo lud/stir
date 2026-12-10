@@ -144,6 +144,14 @@ describe("user-check", () => {
       assert.deepEqual(runs(), ["first"]);
     });
 
+    test("reports a failure once when the failing check writes files", async () => {
+      const { log, runs } = counted();
+      const dir = project({ ...CONFIG, userChecks: [{ name: "report", run: `echo run >> ${log}; date +%N > report.txt; exit 1` }] });
+      assert.equal((await stirctl(dir, ["user-check", "--once-per-tree"])).code, 2);
+      assert.equal((await stirctl(dir, ["user-check", "--once-per-tree"])).code, 0);
+      assert.equal(runs().length, 1);
+    });
+
     test("reports it again once the files change", async () => {
       const { log } = counted();
       const dir = project(userConfig(log));

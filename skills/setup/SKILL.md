@@ -215,8 +215,10 @@ stir as inside. It keeps out of stir's way:
   fix now (work in progress the user left) by saying so; the next change to the files runs
   the checks again.
 - It skips files unchanged since the checks passed: a turn that only answers a question
-  costs nothing once the checks passed. The test lists' directory (`testListDir`) is left
-  out: writing a test list does not run the checks.
+  costs nothing once the checks passed. A check that writes files git does not ignore (a
+  report, a snapshot) makes the next turn run the checks again: propose to ignore them.
+  The test lists' directory (`testListDir`) is left out: writing a test list does not run
+  the checks, and code in that directory is not checked.
 - It stops the checks after 15 minutes, with nothing reported: a list slower than that
   belongs to CI.
 

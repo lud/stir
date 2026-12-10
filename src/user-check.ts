@@ -33,7 +33,7 @@ export function userCheck(cwd: string, oncePerTree: boolean): UserCheck {
   if (unchanged && (last.passed || (oncePerTree && last.oncePerTree))) return { outcome: "unchanged", passed: last.passed };
   const { problems } = runChecks(checks, root);
   const passed = problems.length === 0;
-  saveUserCheck(root, { checks, tree, passed, oncePerTree });
+  saveUserCheck(root, { checks, tree: passed ? tree : checkedTree(root, config), passed, oncePerTree });
   return passed ? { outcome: "passed" } : { outcome: "failed", problems };
 }
 
