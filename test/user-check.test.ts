@@ -1,0 +1,209 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, test } from "node:test";
+import { CONFIG, hook, hookLog, project, repo, started, stirctl, tempDir, write } from "./helpers.ts";
+
+function counted(): { log: string; runs: () => string[] } {
+  const log = join(tempDir(), "runs.log");
+  return { log, runs: () => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : []) };
+}
+
+function userConfig(log: string, extra: object = {}): object {
+  return {
+    ...CONFIG,
+    userChecks: [
+      { name: "first", run: `echo first >> ${log}; test ! -f broken.txt || { echo 'broken.txt is there'; exit 1; }` },
+      { name: "second", run: `echo second >> ${log}` },
+    ],
+    ...extra,
+  };
+}
+
+function stop(): object {
+  return { hook_event_name: "Stop", stop_hook_active: false };
+}
+
+describe("user-check", () => {
+  test("runs the user checks in order and prints OK", async () => {
+    const { log, runs } = counted();
+    const result = await stirctl(project(userConfig(log)), ["user-check"]);
+    assert.deepEqual(result, { code: 0, stdout: "OK\n", stderr: "" });
+    assert.deepEqual(runs(), ["first", "second"]);
+  });
+
+  test("stops at the first failing check, exits with 2 and prints it on stderr", async () => {
+    const { log, runs } = counted();
+    const dir = project(userConfig(log));
+    write(dir, { "broken.txt": "x\n" });
+    const result = await stirctl(dir, ["user-check"]);
+    assert.equal(result.code, 2);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, /^FAILED\n\nThe check "first" failed \(`echo first >> .*`, exit code 1\):\nbroken\.txt is there\n$/);
+    assert.deepEqual(runs(), ["first"]);
+  });
+
+  test("does not run again on files unchanged since the checks passed", async () => {
+    const { log, runs } = counted();
+    const dir = project(userConfig(log));
+    await stirctl(dir, ["user-check"]);
+    const result = await stirctl(dir, ["user-check"]);
+    assert.deepEqual(result, { code: 0, stdout: "OK: no change since the user checks passed\n", stderr: "" });
+    assert.deepEqual(runs(), ["first", "second"]);
+  });
+
+  test("runs again after a change to a tracked file or a new untracked file", async () => {
+    const { log, runs } = counted();
+    const dir = project(userConfig(log));
+    await stirctl(dir, ["user-check"]);
+    write(dir, { "README.md": "changed\n" });
+    assert.equal((await stirctl(dir, ["user-check"])).stdout, "OK\n");
+    write(dir, { "src/new.txt": "new\n" });
+    assert.equal((await stirctl(dir, ["user-check"])).stdout, "OK\n");
+    assert.equal(runs().length, 6);
+  });
+
+  test("runs again when the checks change, the files being the same", async () => {
+    const { log, runs } = counted();
+    const dir = project(userConfig(log));
+    await stirctl(dir, ["user-check"]);
+    write(dir, { ".claude/stir.local.json": JSON.stringify(userConfig(log, { userChecks: [{ name: "other", run: `echo other >> ${log}` }] })) });
+    assert.equal((await stirctl(dir, ["user-check"])).stdout, "OK\n");
+    assert.deepEqual(runs(), ["first", "second", "other"]);
+  });
+
+  test("records the files as the checks left them", async () => {
+    const { log, runs } = counted();
+    const dir = project({ ...CONFIG, userChecks: [{ name: "generate", run: `echo run >> ${log}; echo generated > generated.txt` }] });
+    await stirctl(dir, ["user-check"]);
+    assert.equal((await stirctl(dir, ["user-check"])).stdout, "OK: no change since the user checks passed\n");
+    assert.equal(runs().length, 1);
+  });
+
+  test("reports a failure again on unchanged files", async () => {
+    const { log, runs } = counted();
+    const dir = project(userConfig(log));
+    write(dir, { "broken.txt": "x\n" });
+    await stirctl(dir, ["user-check"]);
+    assert.equal((await stirctl(dir, ["user-check"])).code, 2);
+    assert.deepEqual(runs(), ["first", "first"]);
+  });
+
+  describe("--once-per-tree", () => {
+    test("reports a failure once for the same files", async () => {
+      const { log, runs } = counted();
+      const dir = project(userConfig(log));
+      write(dir, { "broken.txt": "x\n" });
+      assert.equal((await stirctl(dir, ["user-check", "--once-per-tree"])).code, 2);
+      const again = await stirctl(dir, ["user-check", "--once-per-tree"]);
+      assert.deepEqual(again, { code: 0, stdout: "no change since the user checks failed: not reported again\n", stderr: "" });
+      assert.deepEqual(runs(), ["first"]);
+    });
+
+    test("reports it again once the files change", async () => {
+      const { log } = counted();
+      const dir = project(userConfig(log));
+      write(dir, { "broken.txt": "x\n" });
+      await stirctl(dir, ["user-check", "--once-per-tree"]);
+      write(dir, { "README.md": "changed\n" });
+      assert.equal((await stirctl(dir, ["user-check", "--once-per-tree"])).code, 2);
+    });
+
+    test("reports a failure that a run without it found", async () => {
+      const { log } = counted();
+      const dir = project(userConfig(log));
+      write(dir, { "broken.txt": "x\n" });
+      await stirctl(dir, ["user-check"]);
+      assert.equal((await stirctl(dir, ["user-check", "--once-per-tree"])).code, 2);
+    });
+  });
+
+  test("runs the implementer checks when userChecks is absent", async () => {
+    const { log, runs } = counted();
+    const dir = project({ ...CONFIG, implementerChecks: [{ name: "impl", run: `echo impl >> ${log}` }] });
+    assert.equal((await stirctl(dir, ["user-check"])).stdout, "OK\n");
+    assert.deepEqual(runs(), ["impl"]);
+  });
+
+  test("runs nothing when userChecks is empty", async () => {
+    const { log, runs } = counted();
+    const dir = project({ ...CONFIG, implementerChecks: [{ name: "impl", run: `echo impl >> ${log}` }], userChecks: [] });
+    assert.deepEqual(await stirctl(dir, ["user-check"]), { code: 0, stdout: "no user checks: `userChecks` is empty\n", stderr: "" });
+    assert.deepEqual(runs(), []);
+  });
+
+  test("runs nothing while a batch is in progress", async () => {
+    const { log, runs } = counted();
+    const dir = await started(userConfig(log));
+    const result = await stirctl(dir, ["user-check"]);
+    assert.deepEqual(result, { code: 0, stdout: 'batch "demo" is in progress: the user checks do not run\n', stderr: "" });
+    assert.deepEqual(runs(), []);
+  });
+
+  test("does nothing where stir is not set up, or outside a git repository", async () => {
+    const expected = { code: 0, stdout: "stir is not set up in this project: nothing to check\n", stderr: "" };
+    assert.deepEqual(await stirctl(repo(), ["user-check"]), expected);
+    assert.deepEqual(await stirctl(tempDir(), ["user-check"]), expected);
+  });
+
+  test("exits with 1 on an invalid configuration", async () => {
+    const result = await stirctl(project({ protected: ["test/**"], userChecks: "npm test" }), ["user-check"]);
+    assert.equal(result.code, 1);
+    assert.match(result.stderr, /^stirctl: .*\.claude\/stir\.json: "userChecks" must be a list of checks\n$/);
+  });
+
+  test("exits with 1 on a configuration that is not JSON", async () => {
+    const dir = repo({ ".claude/stir.json": "{ nope" });
+    const result = await stirctl(dir, ["user-check"]);
+    assert.equal(result.code, 1);
+    assert.match(result.stderr, /^stirctl: .*JSON/);
+  });
+});
+
+describe("user-check-hook", () => {
+  test("sends Claude back with the failure and the way out", async () => {
+    const { log } = counted();
+    const dir = project(userConfig(log));
+    write(dir, { "broken.txt": "x\n" });
+    const output = await hook(dir, "user-check-hook", stop());
+    assert.equal(output?.decision, "block");
+    assert.match(output?.reason ?? "", /^stir ran the user checks of this project .* and one failed\.\n\nThe check "first" failed/);
+    assert.match(output?.reason ?? "", /broken\.txt is there\n\nFix it, then end your turn\. If it is not yours to fix now .*say so and end your turn/);
+  });
+
+  test("lets the next stop through on the same files", async () => {
+    const { log } = counted();
+    const dir = project(userConfig(log));
+    write(dir, { "broken.txt": "x\n" });
+    await hook(dir, "user-check-hook", stop());
+    assert.equal(await hook(dir, "user-check-hook", { ...stop(), stop_hook_active: true }), null);
+    assert.equal(hookLog(dir).at(-1)?.decision, "unchanged");
+  });
+
+  test("says nothing when the checks pass", async () => {
+    const { log, runs } = counted();
+    const dir = project(userConfig(log));
+    assert.equal(await hook(dir, "user-check-hook", stop()), null);
+    assert.deepEqual(runs(), ["first", "second"]);
+    assert.equal(hookLog(dir).at(-1)?.decision, "passed");
+  });
+
+  test("says nothing while a batch is in progress", async () => {
+    const { log, runs } = counted();
+    const dir = await started(userConfig(log));
+    assert.equal(await hook(dir, "user-check-hook", stop()), null);
+    assert.deepEqual(runs(), []);
+  });
+
+  test("leaves a project without stir untouched", async () => {
+    const dir = repo();
+    assert.equal(await hook(dir, "user-check-hook", stop()), null);
+    assert.equal(existsSync(join(dir, ".git", "stir")), false);
+  });
+
+  test("tells the user when the checks cannot run", async () => {
+    const dir = project({ protected: ["test/**"], userChecks: "npm test" });
+    const output = await hook(dir, "user-check-hook", stop());
+    assert.match(output?.systemMessage ?? "", /^stir: the user checks could not run: .*"userChecks" must be a list of checks$/);
+  });
+});

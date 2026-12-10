@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Set up the stir flow in the current project with the user. Checks the prerequisites (git, Node, the excuse skill), then writes `.claude/stir.json`, the stir configuration: the protected test paths, the command listing the tests, the checks the test writer's tests must pass, the checks the implementer's work must pass, the review rounds. Use when the user asks to set up or configure stir, or when stir says it is not set up.
+description: Set up the stir flow in the current project with the user. Checks the prerequisites (git, Node, the excuse skill), then writes `.claude/stir.json`, the stir configuration: the protected test paths, the command listing the tests, the checks the test writer's tests must pass, the checks the implementer's work must pass, the checks run when Claude ends a turn outside a batch, the review rounds. Use when the user asks to set up or configure stir, or when stir says it is not set up.
 allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/stirctl:*)
 ---
 
@@ -165,12 +165,13 @@ fails while a batch is in progress: the tests are red until the implementer is d
 files half written. For each one:
 
 - Its commands become checks, when the checks above do not cover them yet.
-- The hook stays, for sessions without stir, and skips while a batch is in progress: the
-  file `$(git rev-parse --git-dir)/stir/batch.json` exists from `stirctl baseline` to
-  `stirctl finish`. Propose the change to a hook of the project, for example
-  `test -e "$(git rev-parse --git-dir)/stir/batch.json" || <command>`. A hook of a plugin
-  is not the project's to change: tell the user it will interfere, so they can ask its
-  author for the same skip.
+- The user checks (section 6) do its job outside batches: propose to remove a hook of the
+  project and run its commands as user checks. Kept, both run the same checks at the end
+  of a turn. A user who keeps it makes it skip while a batch is in progress: the file
+  `$(git rev-parse --git-dir)/stir/batch.json` exists from `stirctl baseline` to `stirctl
+  finish`, for example `test -e "$(git rev-parse --git-dir)/stir/batch.json" ||
+  <command>`. A hook of a plugin is not the project's to change: tell the user it will
+  interfere, so they can ask its author for the same skip.
 - A hook in `.claude/settings.local.json` is likely private to the user: ask before
   turning its commands into checks of the shared `.claude/stir.json`. When they stay
   private, advise `.claude/stir.local.json` (see below) for these checks.
@@ -206,7 +207,45 @@ file, a construct the linter rejects.
 - Not the tests: they fail on purpose when `baseline` runs, the code not being written yet.
 - None is fine: `testWriterChecks` is optional.
 
-## 6. Review rounds and test lists
+## 6. User checks
+
+The stir plugin has a `Stop` hook: when Claude ends a turn in any session of the project,
+it runs the user checks and sends Claude back with the first that fails, its name, command
+and the end of its output. A turn that changed the code ends with the checks green, outside
+stir as inside. It keeps out of stir's way:
+
+- It does nothing while a batch is in progress, from `stirctl baseline` to `stirctl
+  finish`: the tests are red by design then.
+- It reports a failure once for the same files. Claude can end its turn on files it cannot
+  fix now (work in progress the user left) by saying so; the next change to the files runs
+  the checks again.
+- It skips files unchanged since the checks passed: a turn that only answers a question
+  costs nothing once the checks passed.
+
+`stirctl user-check` runs the same checks from a shell, a CI job or another tool's hook:
+exit code `2` when one fails, `1` when it cannot run them.
+
+`userChecks` holds them, the same shape as `implementerChecks`. Without the key, they are
+the implementer checks. Run each implementer check once, timed, if not done yet, and ask
+the user, with the times, whether to turn the hook on:
+
+- On, with the implementer checks (recommended): leave `userChecks` out. One list to keep.
+- On, with other checks: a list of their own, when an implementer check is too slow to run
+  at the end of every turn that changed the code (Dialyzer, the coverage run of a large
+  suite), or when the user wants a check that only runs outside batches. Propose the
+  implementer checks without the slow ones. Keep `excuse check --run-coverage` when it
+  runs in seconds: a turn that adds code then ends with the code tested, or excused with
+  a reason.
+- Off: `"userChecks": []`. The hook does nothing.
+
+When the project runs `excuse`'s own hook (`excuse hook claude-code check` in its `Stop`
+hooks) and the user checks run `excuse check`, the coverage runs twice at the end of a
+turn: propose to keep one, the user checks by default (they skip during a batch).
+
+A user who wants it on or off for themselves only, the team choosing otherwise, sets
+`userChecks` in `.claude/stir.local.json` (section 8).
+
+## 7. Review rounds and test lists
 
 `minReviewRounds` (1 by default) and `maxReviewRounds` (5 by default): the rounds of the
 code review, the first being two reviewers at once. `maxListReviewRounds` (3 by default):
@@ -215,7 +254,7 @@ of the test lists, and of the specs stir writes when the spec is not a file. Set
 directory of the specs to have each list beside its spec. Keep the defaults unless the user
 wants others.
 
-## 7. Write and try
+## 8. Write and try
 
 Write `.claude/stir.json`. For example, a TypeScript project tested with Vitest, its tests
 next to the code:
@@ -265,7 +304,9 @@ Then:
 2. Run each implementer check and test writer check once and tell the user whether it passes on the code
    as it is: a check that fails now will fail every `FINISHED`, whatever the implementer
    does, and a test writer check that fails now will refuse every `FINISHED` of the test writer
-   and stop every `stirctl baseline`.
+   and stop every `stirctl baseline`. Then run `${CLAUDE_PLUGIN_ROOT}/bin/stirctl
+   user-check`, unless the user turned the user checks off: a check that fails now sends
+   Claude back at the end of its next turn.
 3. For teammates to get stir, the plugin is enabled at project scope: `enabledPlugins` in
    the committed `.claude/settings.json`, with the plugin's ID as `/plugin` shows it
    (`stir@<marketplace>`). Not needed when the user loads it with `--plugin-dir`.

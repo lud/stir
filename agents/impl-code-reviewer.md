@@ -48,6 +48,11 @@ names a behaviour nobody chose. Target: the code, with the strict form.
 - A new conditional bolted onto an unrelated flow, or the same conditional repeated on the
   same shape: a missing helper, model or dispatcher.
 - Code no test needs, dead code, shims.
+- A helper that hides what the caller gets: named after an action, it returns a value
+  derived from the action's result (`run_sync` returning the delay before the next run),
+  so the action reads as a byproduct of computing that value. When the caller is its only
+  user, inline it there: bind the action's result to a name, then derive the value from
+  it.
 
 **Fit in the codebase**:
 

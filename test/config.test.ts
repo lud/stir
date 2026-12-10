@@ -10,6 +10,7 @@ const FULL = {
     { name: "types", run: "tsc --noEmit" },
   ],
   testWriterChecks: [{ name: "format", run: "prettier --check test" }],
+  userChecks: [{ name: "tests", run: "node --test" }],
   minReviewRounds: 1,
   maxReviewRounds: 4,
   maxListReviewRounds: 2,
@@ -30,6 +31,8 @@ describe("config", () => {
         "- Implementer checks, a FINISHED of the implementer must pass them, in order:",
         "  - tests: `node --test`",
         "  - types: `tsc --noEmit`",
+        "- User checks, run when Claude ends a turn and no batch is in progress, in order:",
+        "  - tests: `node --test`",
         "- Review rounds: at least 1, at most 4",
         "- Test list review rounds: at most 2",
         "- Directory of the test lists and the specs stir writes: `docs/cases`",
@@ -43,6 +46,7 @@ describe("config", () => {
     assert.match(result.stdout, /- Command listing the tests: \(none\)\n/);
     assert.match(result.stdout, /- Test writer checks, a FINISHED of the test writer and `stirctl baseline` must pass them, in order:\n {2}\(none\)\n/);
     assert.match(result.stdout, /- Implementer checks, a FINISHED of the implementer must pass them, in order:\n {2}\(none\)\n/);
+    assert.match(result.stdout, /- User checks, run when Claude ends a turn and no batch is in progress, in order:\n {2}\(none\)\n/);
     assert.match(result.stdout, /- Review rounds: at least 1, at most 5\n- Test list review rounds: at most 3\n- Directory of the test lists and the specs stir writes: `context\/stir`\n$/);
   });
 
@@ -59,6 +63,7 @@ describe("config", () => {
     assert.equal((await stirctl(dir, ["config", "listTests"])).stdout, "node --test --list\n");
     assert.equal((await stirctl(dir, ["config", "protected"])).stdout, '["test/**","fixtures/**"]\n');
     assert.equal((await stirctl(dir, ["config", "testWriterChecks"])).stdout, '[{"name":"format","run":"prettier --check test"}]\n');
+    assert.equal((await stirctl(dir, ["config", "userChecks"])).stdout, '[{"name":"tests","run":"node --test"}]\n');
     assert.equal((await stirctl(project({ protected: ["test/**"] }), ["config", "minReviewRounds"])).stdout, "1\n");
     assert.equal((await stirctl(project({ protected: ["test/**"] }), ["config", "testListDir"])).stdout, "context/stir\n");
     assert.equal((await stirctl(dir, ["config", "testListDir"])).stdout, "docs/cases\n");
@@ -80,6 +85,7 @@ describe("config", () => {
     ["the former \"checks\" key", { protected: ["t/**"], checks: [] }, /"checks" is now "implementerChecks": please rename it/],
     ["the former \"startChecks\" key", { protected: ["t/**"], startChecks: [] }, /"startChecks" is now "testWriterChecks": please rename it/],
     ["an empty protected list", { protected: [] }, /"protected" must list at least one glob/],
+    ["user checks that are not a list", { protected: ["t/**"], userChecks: "npm test" }, /"userChecks" must be a list of checks/],
     ["a minimum of 0 review rounds", { protected: ["t/**"], minReviewRounds: 0 }, /"minReviewRounds" must be an integer of at least 1/],
     ["a fractional minimum", { protected: ["t/**"], minReviewRounds: 1.5 }, /"minReviewRounds" must be an integer/],
     ["a fractional maximum", { protected: ["t/**"], maxReviewRounds: 3.5 }, /"minReviewRounds" must be an integer/],

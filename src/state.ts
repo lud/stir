@@ -22,6 +22,8 @@ export type CheckKind = "test-writer" | "implementer";
 
 export type SavedChecks = { tree: string; outputs: CheckOutput[] };
 
+export type UserCheckRun = { checks: Check[]; tree: string; passed: boolean; oncePerTree: boolean };
+
 export const LOCAL_CONFIG_PATH = ".claude/stir.local.json";
 
 export type Config = {
@@ -29,6 +31,7 @@ export type Config = {
   listTests?: string;
   implementerChecks: Check[];
   testWriterChecks: Check[];
+  userChecks: Check[];
   minReviewRounds: number;
   maxReviewRounds: number;
   maxListReviewRounds: number;
@@ -86,6 +89,21 @@ export function readChecks(cwd: string, kind: CheckKind): SavedChecks | null {
   return JSON.parse(readFileSync(file, "utf8")) as SavedChecks;
 }
 
+function userCheckFile(cwd: string): string {
+  return join(stateDir(cwd), "user-check.json");
+}
+
+export function saveUserCheck(cwd: string, run: UserCheckRun): void {
+  mkdirSync(stateDir(cwd), { recursive: true });
+  writeFileSync(userCheckFile(cwd), JSON.stringify(run, null, 2) + "\n");
+}
+
+export function readUserCheck(cwd: string): UserCheckRun | null {
+  const file = userCheckFile(cwd);
+  if (!existsSync(file)) return null;
+  return JSON.parse(readFileSync(file, "utf8")) as UserCheckRun;
+}
+
 export function clearBatch(cwd: string): void {
   rmSync(batchFile(cwd), { force: true });
   rmSync(join(stateDir(cwd), "checks"), { recursive: true, force: true });
@@ -126,15 +144,20 @@ export function readConfig(cwd: string): Config {
   if (!Number.isInteger(maxListReviewRounds) || maxListReviewRounds < 1) {
     throw new StirError(`${file}: "maxListReviewRounds" must be an integer of at least 1`);
   }
+  if (config.userChecks !== undefined && !Array.isArray(config.userChecks)) {
+    throw new StirError(`${file}: "userChecks" must be a list of checks`);
+  }
   const testListDir = config.testListDir ?? DEFAULTS.testListDir;
   if (typeof testListDir !== "string" || testListDir.trim() === "") {
     throw new StirError(`${file}: "testListDir" must be a path`);
   }
+  const implementerChecks = config.implementerChecks ?? [];
   return {
     protected: config.protected,
     listTests: config.listTests,
-    implementerChecks: config.implementerChecks ?? [],
+    implementerChecks,
     testWriterChecks: config.testWriterChecks ?? [],
+    userChecks: config.userChecks ?? implementerChecks,
     minReviewRounds,
     maxReviewRounds,
     maxListReviewRounds,

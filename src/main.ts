@@ -3,11 +3,12 @@ import { isAbsolute, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { ParseArgsOptionsConfig } from "node:util";
 import { excluding, git, gitOk, GitError, repoRoot } from "./git.ts";
-import { gate, guard, launch, log, reviewContext, stopReminder } from "./hooks.ts";
+import { gate, guard, launch, log, reviewContext, stopReminder, userCheckHook } from "./hooks.ts";
 import type { Io } from "./io.ts";
 import { print } from "./io.ts";
 import type { Check } from "./state.ts";
 import { clearBatch, configFile, LOCAL_CONFIG_PATH, readBatch, readConfig, saveChecks, StirError, writeBatch } from "./state.ts";
+import { userCheck } from "./user-check.ts";
 import { listTests, pathspecs, runChecks, verifyAll } from "./verify.ts";
 
 const USAGE = `Usage: stirctl <command>
@@ -20,6 +21,9 @@ const USAGE = `Usage: stirctl <command>
   verify [--baseline <sha>]    Check protected paths, test list and the implementer checks
   commit-round <message>       Commit the current changes
   finish <message>             Squash the batch into one commit and clear its state
+  user-check [--once-per-tree] Run the user checks when no batch is in progress. Exits with 2
+                               when one fails, 1 on an error. Skips files unchanged since the
+                               checks passed; with --once-per-tree, since they failed too.
   status                       Show the batch in progress
   config [<key>]               Show the configuration, or one value of it (for the skills)
 
@@ -28,12 +32,13 @@ Hooks (read the hook input on stdin):
   launch                       PreToolUse on Agent: the implementer starts on the recorded baseline
   stop-reminder                SubagentStop of the implementer and the test writer
   review-context               SubagentStart of the code reviewers: the results of the checks
+  user-check-hook              Stop: the user checks, once per state of the files
   guard                        PreToolUse on Bash: read-only git for the subagents
   log --tag <tag>              Append the hook input to the log`;
 
 type Args = {
   positionals: string[];
-  values: { baseline?: string; tag?: string; branch?: string; protect?: string[] };
+  values: { baseline?: string; tag?: string; branch?: string; protect?: string[]; "once-per-tree"?: boolean };
 };
 
 const KEBAB = /^[a-z0-9][a-z0-9-]*$/;
@@ -154,6 +159,36 @@ function verify(io: Io, { values }: Args): number {
   return 1;
 }
 
+function runUserCheck(io: Io, { values }: Args): number {
+  let result;
+  try {
+    result = userCheck(io.cwd, values["once-per-tree"] ?? false);
+  } catch (error) {
+    io.stderr.write(`stirctl: ${error instanceof Error ? error.message : String(error)}\n`);
+    return 1;
+  }
+  switch (result.outcome) {
+    case "not set up":
+      print(io, "stir is not set up in this project: nothing to check");
+      return 0;
+    case "batch in progress":
+      print(io, `batch "${result.batch}" is in progress: the user checks do not run`);
+      return 0;
+    case "no checks":
+      print(io, "no user checks: `userChecks` is empty");
+      return 0;
+    case "unchanged":
+      print(io, result.passed ? "OK: no change since the user checks passed" : "no change since the user checks failed: not reported again");
+      return 0;
+    case "passed":
+      print(io, "OK");
+      return 0;
+    case "failed":
+      io.stderr.write(`FAILED\n\n${result.problems.join("\n\n")}\n`);
+      return 2;
+  }
+}
+
 function commitRound(io: Io, { positionals }: Args): void {
   const message = positionals.join(" ").trim();
   if (message === "") throw new StirError("commit-round needs a message");
@@ -205,6 +240,7 @@ function config(io: Io, { positionals }: Args): void {
       `- Command listing the tests: ${values.listTests ? `\`${values.listTests}\`` : "(none)"}`,
       `- Test writer checks, a FINISHED of the test writer and \`stirctl baseline\` must pass them, in order:\n${list(values.testWriterChecks)}`,
       `- Implementer checks, a FINISHED of the implementer must pass them, in order:\n${list(values.implementerChecks)}`,
+      `- User checks, run when Claude ends a turn and no batch is in progress, in order:\n${list(values.userChecks)}`,
       `- Review rounds: at least ${values.minReviewRounds}, at most ${values.maxReviewRounds}`,
       `- Test list review rounds: at most ${values.maxListReviewRounds}`,
       `- Directory of the test lists and the specs stir writes: \`${values.testListDir}\``,
@@ -224,6 +260,7 @@ const COMMANDS: Record<string, Command> = {
   verify: { options: { baseline: { type: "string" } }, run: verify },
   "commit-round": { run: commitRound },
   finish: { run: finish },
+  "user-check": { options: { "once-per-tree": { type: "boolean" } }, run: runUserCheck },
   status: { run: status },
   config: { run: config },
   gate: { run: gate },
@@ -231,6 +268,7 @@ const COMMANDS: Record<string, Command> = {
   "stop-reminder": { run: stopReminder },
   "review-context": { run: reviewContext },
   guard: { run: guard },
+  "user-check-hook": { run: userCheckHook },
   log: { options: { tag: { type: "string" } }, run: (io, { values }) => log(io, values.tag ?? "untagged") },
 };
 

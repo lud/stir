@@ -51,6 +51,17 @@
           }
         ]
       }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/stirctl user-check-hook",
+            "timeout": 900
+          }
+        ]
+      }
     ]
   }
 }

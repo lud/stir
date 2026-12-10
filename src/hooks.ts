@@ -1,6 +1,8 @@
 import type { Io } from "./io.ts";
 import type { CheckKind, SavedChecks } from "./state.ts";
 import { currentTree, logHook, readBatch, readChecks, readConfig, readCounter, saveChecks, writeCounter } from "./state.ts";
+import type { UserCheck } from "./user-check.ts";
+import { userCheck } from "./user-check.ts";
 import { contractProblems, protectedChanges, runChecks, verifyAll } from "./verify.ts";
 
 const MAX_BLOCKS = 20;
@@ -381,6 +383,33 @@ export async function reviewContext(io: Io): Promise<void> {
   io.stdout.write(
     JSON.stringify({
       hookSpecificOutput: { hookEventName: "SubagentStart", additionalContext: checksContext(reviewer.intro, saved, fresh) },
+    }),
+  );
+}
+
+export async function userCheckHook(io: Io): Promise<void> {
+  const input = await readInput(io);
+  const cwd = hookCwd(input, io);
+  let result: UserCheck;
+  try {
+    result = userCheck(cwd, true);
+  } catch (error) {
+    logHook(cwd, { tag: "user-check-hook", decision: "error", detail: errorText(error) });
+    io.stdout.write(JSON.stringify({ systemMessage: `stir: the user checks could not run: ${errorText(error)}` }));
+    return;
+  }
+  if (result.outcome === "not set up") return;
+  logHook(cwd, { tag: "user-check-hook", decision: result.outcome });
+  if (result.outcome !== "failed") return;
+  io.stdout.write(
+    JSON.stringify({
+      decision: "block",
+      reason:
+        "stir ran the user checks of this project (`stirctl config userChecks`) when you ended your turn, and one failed.\n\n" +
+        `${result.problems.join("\n\n")}\n\n` +
+        "Fix it, then end your turn. If it is not yours to fix now (work in progress the user left, " +
+        "the tests of a stir batch that `stirctl baseline` has not committed yet), say so and end your turn: " +
+        "the user checks report a failure once for the same files.",
     }),
   );
 }
