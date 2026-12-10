@@ -398,9 +398,8 @@ export async function userCheckHook(io: Io): Promise<void> {
     io.stdout.write(JSON.stringify({ systemMessage: `stir: the user checks could not run: ${errorText(error)}` }));
     return;
   }
-  if (result.outcome === "not set up") return;
-  logHook(cwd, { tag: "user-check-hook", decision: result.outcome });
   if (result.outcome !== "failed") return;
+  logHook(cwd, { tag: "user-check-hook", decision: "failed", detail: result.problems.join("\n\n") });
   io.stdout.write(
     JSON.stringify({
       decision: "block",

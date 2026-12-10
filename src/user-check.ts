@@ -1,6 +1,8 @@
 import { existsSync } from "node:fs";
+import { isAbsolute, relative, resolve } from "node:path";
 import { repoRoot } from "./git.ts";
-import { configFile, currentTree, readBatch, readConfig, readUserCheck, saveUserCheck } from "./state.ts";
+import type { Config } from "./state.ts";
+import { configFile, currentTree, readBatch, readChecks, readConfig, readUserCheck, saveUserCheck } from "./state.ts";
 import { runChecks } from "./verify.ts";
 
 export type UserCheck =
@@ -11,18 +13,33 @@ export type UserCheck =
   | { outcome: "passed" }
   | { outcome: "failed"; problems: string[] };
 
+function checkedTree(root: string, config: Config): string {
+  const lists = relative(root, resolve(root, config.testListDir));
+  const insideRoot = lists !== "" && !lists.startsWith("..") && !isAbsolute(lists);
+  return currentTree(root, insideRoot ? [lists] : []);
+}
+
 export function userCheck(cwd: string, oncePerTree: boolean): UserCheck {
   const root = repoRoot(cwd);
   if (root === null || !existsSync(configFile(root))) return { outcome: "not set up" };
   const batch = readBatch(root);
   if (batch !== null) return { outcome: "batch in progress", batch: batch.batch };
-  const checks = readConfig(root).userChecks;
+  const config = readConfig(root);
+  const checks = config.userChecks;
   if (checks.length === 0) return { outcome: "no checks" };
+  const tree = checkedTree(root, config);
   const last = readUserCheck(root);
-  const unchanged = last !== null && JSON.stringify(last.checks) === JSON.stringify(checks) && last.tree === currentTree(root);
+  const unchanged = last !== null && JSON.stringify(last.checks) === JSON.stringify(checks) && last.tree === tree;
   if (unchanged && (last.passed || (oncePerTree && last.oncePerTree))) return { outcome: "unchanged", passed: last.passed };
   const { problems } = runChecks(checks, root);
   const passed = problems.length === 0;
-  saveUserCheck(root, { checks, tree: currentTree(root), passed, oncePerTree });
+  saveUserCheck(root, { checks, tree, passed, oncePerTree });
   return passed ? { outcome: "passed" } : { outcome: "failed", problems };
+}
+
+export function carryImplementerChecks(root: string): void {
+  const config = readConfig(root);
+  if (JSON.stringify(config.userChecks) !== JSON.stringify(config.implementerChecks)) return;
+  if (readChecks(root, "implementer")?.tree !== currentTree(root)) return;
+  saveUserCheck(root, { checks: config.userChecks, tree: checkedTree(root, config), passed: true, oncePerTree: false });
 }

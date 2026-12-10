@@ -72,8 +72,8 @@ function checksFile(cwd: string, kind: CheckKind): string {
   return join(stateDir(cwd), "checks", `${kind}.json`);
 }
 
-export function currentTree(cwd: string): string {
-  return workTree(cwd, [LOCAL_CONFIG_PATH]);
+export function currentTree(cwd: string, exclude: string[] = []): string {
+  return workTree(cwd, [LOCAL_CONFIG_PATH, ...exclude]);
 }
 
 export function saveChecks(cwd: string, kind: CheckKind, outputs: CheckOutput[]): void {

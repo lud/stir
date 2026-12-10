@@ -46,6 +46,13 @@ reviewer after the checks passed on the code it reviews (after `stirctl baseline
 tests, after `stirctl verify` prints `OK` for the code): when the code changed since, the
 reviewer is told the results may not hold.
 
+**User checks.** When no batch is in progress (before the first `stirctl baseline` of a
+batch, after `stirctl finish`), a hook runs the user checks of the configuration as you end
+a turn, and sends you back with the first that fails. The test lists' directory is left out
+of what it checks. Between the test writer's work and `stirctl baseline`, the new tests are
+red by design: when it sends you back for them, say so and end your turn. It reports a
+failure once for the same files.
+
 **What the agents see.** The test writer knows the spec, its batch and the tests. The
 implementer knows the tests, the code and the intent you wrote, not the spec: what the code
 must do reaches it as tests, never as instructions on behaviour. Never tell either about `stirctl`, the baseline

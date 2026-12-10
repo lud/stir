@@ -215,7 +215,10 @@ stir as inside. It keeps out of stir's way:
   fix now (work in progress the user left) by saying so; the next change to the files runs
   the checks again.
 - It skips files unchanged since the checks passed: a turn that only answers a question
-  costs nothing once the checks passed.
+  costs nothing once the checks passed. The test lists' directory (`testListDir`) is left
+  out: writing a test list does not run the checks.
+- It stops the checks after 15 minutes, with nothing reported: a list slower than that
+  belongs to CI.
 
 `stirctl user-check` runs the same checks from a shell, a CI job or another tool's hook:
 exit code `2` when one fails, `1` when it cannot run them.

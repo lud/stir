@@ -72,12 +72,56 @@ describe("user-check", () => {
     assert.deepEqual(runs(), ["first", "second", "other"]);
   });
 
-  test("records the files as the checks left them", async () => {
+  test("records the files as they were before the checks: a file written during the run is checked on the next", async () => {
     const { log, runs } = counted();
     const dir = project({ ...CONFIG, userChecks: [{ name: "generate", run: `echo run >> ${log}; echo generated > generated.txt` }] });
     await stirctl(dir, ["user-check"]);
+    assert.equal((await stirctl(dir, ["user-check"])).stdout, "OK\n");
     assert.equal((await stirctl(dir, ["user-check"])).stdout, "OK: no change since the user checks passed\n");
-    assert.equal(runs().length, 1);
+    assert.equal(runs().length, 2);
+  });
+
+  test("ignores the changes in the directory of the test lists", async () => {
+    const { log, runs } = counted();
+    const dir = project(userConfig(log));
+    await stirctl(dir, ["user-check"]);
+    write(dir, { "context/stir/feature.md": "# Feature\n" });
+    assert.equal((await stirctl(dir, ["user-check"])).stdout, "OK: no change since the user checks passed\n");
+    assert.equal(runs().length, 2);
+  });
+
+  test("checks every file when the directory of the test lists is the root of the repository", async () => {
+    const { log, runs } = counted();
+    const dir = project(userConfig(log, { testListDir: "." }));
+    await stirctl(dir, ["user-check"]);
+    write(dir, { "feature.md": "# Feature\n" });
+    assert.equal((await stirctl(dir, ["user-check"])).stdout, "OK\n");
+    assert.equal(runs().length, 4);
+  });
+
+  test("takes the implementer checks that passed before finish as passed user checks", async () => {
+    const { log, runs } = counted();
+    const config = { ...CONFIG, implementerChecks: [{ name: "impl", run: `echo impl >> ${log}` }] };
+    const dir = await started(config);
+    assert.equal((await stirctl(dir, ["verify"])).stdout, "OK\n");
+    await stirctl(dir, ["finish", "feat: demo"]);
+    assert.equal((await stirctl(dir, ["user-check"])).stdout, "OK: no change since the user checks passed\n");
+    assert.deepEqual(runs(), ["impl"]);
+  });
+
+  test("runs the user checks after finish when they differ from the implementer checks, or the code changed since verify", async () => {
+    const { log, runs } = counted();
+    const own = await started({ ...CONFIG, implementerChecks: [{ name: "impl", run: "true" }], userChecks: [{ name: "user", run: `echo user >> ${log}` }] });
+    await stirctl(own, ["verify"]);
+    await stirctl(own, ["finish", "feat: demo"]);
+    assert.equal((await stirctl(own, ["user-check"])).stdout, "OK\n");
+    const changed = await started({ ...CONFIG, implementerChecks: [{ name: "impl", run: `echo impl >> ${log}` }] });
+    await stirctl(changed, ["verify"]);
+    write(changed, { "src/late.txt": "late\n" });
+    await stirctl(changed, ["commit-round", "late"]);
+    await stirctl(changed, ["finish", "feat: demo"]);
+    assert.equal((await stirctl(changed, ["user-check"])).stdout, "OK\n");
+    assert.deepEqual(runs(), ["user", "impl", "impl"]);
   });
 
   test("reports a failure again on unchanged files", async () => {
@@ -171,13 +215,14 @@ describe("user-check-hook", () => {
     assert.match(output?.reason ?? "", /broken\.txt is there\n\nFix it, then end your turn\. If it is not yours to fix now .*say so and end your turn/);
   });
 
-  test("lets the next stop through on the same files", async () => {
-    const { log } = counted();
+  test("lets the next stop through on the same files, and logs the failure only", async () => {
+    const { log, runs } = counted();
     const dir = project(userConfig(log));
     write(dir, { "broken.txt": "x\n" });
     await hook(dir, "user-check-hook", stop());
     assert.equal(await hook(dir, "user-check-hook", { ...stop(), stop_hook_active: true }), null);
-    assert.equal(hookLog(dir).at(-1)?.decision, "unchanged");
+    assert.deepEqual(runs(), ["first"]);
+    assert.deepEqual(hookLog(dir).map((entry) => entry.decision), ["failed"]);
   });
 
   test("says nothing when the checks pass", async () => {
@@ -185,7 +230,7 @@ describe("user-check-hook", () => {
     const dir = project(userConfig(log));
     assert.equal(await hook(dir, "user-check-hook", stop()), null);
     assert.deepEqual(runs(), ["first", "second"]);
-    assert.equal(hookLog(dir).at(-1)?.decision, "passed");
+    assert.deepEqual(hookLog(dir), []);
   });
 
   test("says nothing while a batch is in progress", async () => {

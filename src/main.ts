@@ -8,7 +8,7 @@ import type { Io } from "./io.ts";
 import { print } from "./io.ts";
 import type { Check } from "./state.ts";
 import { clearBatch, configFile, LOCAL_CONFIG_PATH, readBatch, readConfig, saveChecks, StirError, writeBatch } from "./state.ts";
-import { userCheck } from "./user-check.ts";
+import { carryImplementerChecks, userCheck } from "./user-check.ts";
 import { listTests, pathspecs, runChecks, verifyAll } from "./verify.ts";
 
 const USAGE = `Usage: stirctl <command>
@@ -210,6 +210,7 @@ function finish(io: Io, { positionals }: Args): void {
   if (git(["status", "--porcelain"], root).trim() !== "") {
     throw new StirError("the working tree has changes: commit the round first");
   }
+  carryImplementerChecks(root);
   git(["reset", "--soft", state.base], root);
   git(["commit", "-q", "-m", message], root);
   clearBatch(root);
