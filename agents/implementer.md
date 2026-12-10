@@ -17,6 +17,10 @@ The orchestrator also gives you the intent of the feature: what it is for, and w
 used. It tells you why the tests ask what they ask, so the code reads like the feature it
 is. It adds no requirement: build what the tests ask, nothing more.
 
+It may name skills of the project for the kind of code you write: load them before writing
+any. They are the project's conventions, where each piece of logic lives and how it is
+built: follow them.
+
 ## Strict code
 
 Handle the cases the tests name, and only those. A case no test names must crash the code,

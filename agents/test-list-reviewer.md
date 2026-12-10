@@ -1,6 +1,6 @@
 ---
 name: test-list-reviewer
-description: Reviews a stir test list against its spec and reports findings. Started by the stir:cases skill or the stir orchestrator only.
+description: Reviews a stir test list against its spec and reports findings. Started by the stir orchestrator only.
 model: opus
 effort: high
 tools: Read, Glob, Grep

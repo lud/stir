@@ -1,9 +1,3 @@
----
-name: cases
-description: Write the test list of a spec for the stir flow, a tree per action whose leaves are the tests, each a distinct outcome, with the edge and error cases worth a test, then review it against the spec with fresh stir:test-list-reviewer subagents and with the user. Use when the user asks for the test list, the test cases or the cases of a spec, before implementing it with stir, or when the stir orchestrator has no test list.
-allowed-tools: Bash(stirctl:*), Bash(${CLAUDE_PLUGIN_ROOT}/bin/stirctl:*)
----
-
 # Test list
 
 The test list turns a spec into the behaviours its tests will check. It is short, so it is
@@ -13,17 +7,37 @@ list misses is one nobody will test.
 
 ## 1. Where
 
-Ask for the spec when it is not given. The list goes where the user says, or a rule of the
-project points. Otherwise it goes in the directory of the test lists,
-!`${CLAUDE_PLUGIN_ROOT}/bin/stirctl config testListDir` (`context/tests` when stir is not
-configured), as `<name>.md`: `<name>` in kebab-case after the feature the spec describes,
-the name the stir orchestrator gives its branch, `stir/<name>`. Choose it; the user does not
-need to.
+The list goes where the user says, or where a rule of the project says. Otherwise it goes
+in the directory of the test lists (in the configuration), named after the spec:
 
-## 2. Write it
+- **The spec is a file of the project**: the path of the spec, relative to that directory
+  when the spec is inside it, from the root of the project otherwise, with `.test.md` in
+  place of its extension. With the directory `context/stir`, the spec
+  `context/pm/004.spec.foo.md` gives `context/stir/context/pm/004.spec.foo.test.md`. With
+  the directory `docs/specs`, the spec `docs/specs/api/sync.md` gives
+  `docs/specs/api/sync.test.md`, beside its spec.
+- **The spec is a file outside the project**: its file name, with `.test.md`, at the top
+  of that directory.
+- **You wrote the spec**: it is `<name>.md` at the top of that directory, and the list is
+  `<name>.test.md`, beside it.
 
-Read the spec, the code it builds on, and the existing tests of that code. The list has up
-to three sections, each written only when it has entries:
+The first line of the list names its spec, from the root of the project (or its absolute
+path when it is outside): `Spec: context/pm/004.spec.foo.md`. A later run finds the spec of
+a list by it.
+
+## 2. Read first
+
+Read the spec, the code it builds on, and the existing tests of that code.
+
+When the project has skills or written conventions for the kind of code the spec adds (an
+HTTP client, a database layer, the layout of its modules), load them before writing the
+list. They decide where each piece of logic lives, and so under which action a leaf goes:
+the adapter that parses a payload, or the feature that uses it. Note their names: the test
+writer and the implementer get them too.
+
+## 3. Write it
+
+The list has up to three sections, each written only when it has entries:
 
 - `### Added`: the new behaviours, as trees (below). Most lists have only this one.
 - `### Updated`: existing tests that must check something else after the change.
@@ -76,7 +90,7 @@ it to the user with the list.
   the code is built. A spec about a low-level piece may have its functions as actions.
 - **Nothing the spec does not ask for**, and nothing about behaviour the work does not
   change. A question the spec leaves open that a leaf depends on goes to the user: ask,
-  and write the answer into the leaf once they decide.
+  and write the answer into the leaf and into the spec once they decide.
 - **Shared branches written once.** When several actions branch the same way (the same
   kinds of failure, the same states of a file), define those branches once, each with its
   outcome, and refer to them under each action. A reference puts those leaves under the
@@ -119,45 +133,25 @@ no test names crashes it (an unmatched clause, a raised exception) instead of ge
 behaviour nobody chose. So an unlikely edge left out of the list fails loudly, which is
 cheap. An edge where failing loudly is not acceptable is one to keep as a branch.
 
-Leave out batches: the stir orchestrator groups the list into batches when it implements
-it. When the user wants to choose them, write a `## Batch: <name>` heading above each
-group, the riskiest batch first, each with its own sections.
+Leave out batches: they come after the list is settled. When the user wants to choose them,
+write a `## Batch: <name>` heading above each group, the riskiest batch first, each with
+its own sections.
 
-## 3. Review
+## 4. Review
 
 Start two fresh `stir:test-list-reviewer` subagents at once (two Agent calls in one
-message), each with the path of the spec and the path of the list. Two reviewers do not
-find the same things: two reads see more than one, in the time of one. A finding both
-report is surely in the list; a finding only one reports may matter as much.
-
-Each finding comes with a scenario: what someone does with the product, and what goes
-wrong. Judge it as the reviewer wrote it, against what happens without it: the case it
-names crashes loudly. Accept it only when that is not acceptable:
-
-- the scenario happens in ordinary use of the feature: most users meet it, or one user
-  meets it often;
-- or the failure is silent or destructive: data lost, a file overwritten, a wrong result
-  with no error, private data published.
-
-A crash or a less helpful message in an unusual situation is no reason to accept. A member
-of a kind the list already branches on is not a finding. Behaviour the work does not
-change (another command, code that already works) is out of scope: reject it, and list it
-to the user as out of scope, not as a question. Do not look for another use where a flaw
-would matter. Reject the others too, with a one-line reason for the user. A spec gap goes
-to the user. Fix the accepted ones in the list.
+message), each with the path of the spec and the path of the list. Judge their findings
+as for every review (see "Judging findings"), and fix the accepted ones in the list. A
+spec gap goes to the user.
 
 Then, while a round brings accepted findings, run another with one fresh reviewer, up to
-!`${CLAUDE_PLUGIN_ROOT}/bin/stirctl config maxListReviewRounds` rounds (3 when stir is not
-configured), the first pair counting as one. A fresh reviewer always finds something: your
-bar ends the review, not the reviewer. A round with no accepted finding is the last. At the
-cap, stop: the list goes to the user with the findings of the last round, and the user
-decides whether to run another one.
+the cap of the test list review rounds in the configuration, the first pair counting as
+one. A round with no accepted finding is the last. At the cap, stop: the list goes to the
+user with the findings of the last round, and the user decides whether to run another one.
 
-## 4. The user settles it
+## 5. The user settles it
 
 Show the user the list, its number of leaves (the new tests), the number of tests it
-updates and deletes, and the findings you rejected and why. They may change it, ask
-for changes, or ask for another review round. The list is done when the user says so.
-
-Do not commit it: stir commits it with the tests of the first batch. Close with how to go
-on: `/stir:stir <spec>` with the path of the list.
+updates and deletes, the findings you rejected and why, and the findings out of scope. They
+may change it, ask for changes, or ask for another review round. The list is done when the
+user says so.

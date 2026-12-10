@@ -1,6 +1,6 @@
 ---
 name: stir
-description: Implement a spec, or a part of it, with the stir flow (Spec → Test list → Tests → Implement → Review), batch by batch. The stir:test-writer subagent writes the tests of a batch from the test list, the stir:implementer subagent writes the code and cannot change the tests, fresh reviewer subagents review the tests, then the code. Use when the user asks to implement a spec with stir.
+description: Implement a spec, or a part of it, with the stir flow (Spec → Test list → Tests → Implement → Review), batch by batch. The stir:test-writer subagent writes the tests of a batch from the test list, the stir:implementer subagent writes the code and cannot change the tests, fresh reviewer subagents review the tests, then the code. Without a test list, the orchestrator writes it first, has it reviewed by fresh stir:test-list-reviewer subagents and settled by the user. Use when the user asks to implement a spec with stir, or to write the test list (the test cases) of a spec.
 allowed-tools: Bash(stirctl:*), Bash(${CLAUDE_PLUGIN_ROOT}/bin/stirctl:*)
 ---
 
@@ -83,16 +83,17 @@ working tree is the batch's.
 
 So start from a clean working tree. Run `git status` now, before writing anything: when
 it shows changes, list them to the user and ask whether they go into the work, or whether
-the user commits or stashes them first. The spec and the test list of this session are
-part of the work: no need to ask about them.
+the user commits or stashes them first. The spec and the test list stir works on are part
+of the work, written in this session or in an earlier one: no need to ask about them.
 
 Then check the branch. All the batches of a feature go on one branch, `stir/<name>`, and
 several sessions often run on it, one after the other:
 
 - a `stir/` branch whose scope is the feature you implement, or a broader one: stay on it;
 - the default branch (`main`, `master`): you will create one with `--branch <name>` on the
-  first `stirctl baseline`, `<name>` in kebab-case after the feature, the name of its test
-  list when there is one;
+  first `stirctl baseline`. `<name>` is the name of the spec's file without its extension,
+  or the branch name its tracker gives the issue, or the feature in kebab-case: any name
+  git accepts;
 - any other branch, or a `stir/` branch for something else: ask the user. They may say to
   go on anyway: then stay on it.
 
@@ -100,16 +101,28 @@ several sessions often run on it, one after the other:
 
 The spec is what the user asks to implement: a file, a pull request, an issue, or what you
 agreed with them in this conversation. The agents read it from a file: when it is not one,
-write it next to the test list, as `<name>.spec.md`: the request, and every decision taken,
-in the user's words where you can. Show it to the user. From here on, "the path of the
-spec" is that file.
+write it as `<name>.md` at the top of the directory of the test lists, `<name>` in
+kebab-case after the feature: the request, and every decision taken, in the user's words
+where you can. Show it to the user. From here on, "the path of the spec" is that file.
 
-The user gives the path of the test list, or a rule of the project says where it is.
-Otherwise it is in the directory of the test lists,
-!`${CLAUDE_PLUGIN_ROOT}/bin/stirctl config testListDir`, as `<name>.md`, `<name>` being
-the name of the feature, the same as the branch `stir/<name>`. When there is none, write it
-now following the `stir:cases` skill (load it), and have the user settle it before going
-on.
+**Decisions go into the spec.** Every decision taken with the user during the run (an open
+question of the spec, a spec gap a reviewer found, a value they chose) goes into the spec,
+and into the leaves of the list it settles. The agents read files, never this
+conversation: a decision only in your conversation is one the test writer and the
+reviewers never see. In a spec the user wrote, add it to a `## Decided with the user`
+section at its end, created the first time.
+
+Then the test list. The user gives its path, or a rule of the project says where it is;
+otherwise its path comes from the spec's, as `test-list.md` (in this skill's directory)
+says in section 1. When the user names neither a spec nor a list, look for the unfinished
+lists in the directory of the test lists: the `*.test.md` files with a batch not marked
+`(done)`, or no batch yet. One: confirm it with the user. Several: ask which. None: ask for
+the spec. The first line of a list names its spec.
+
+When there is no list, write it now: read `test-list.md` and follow it, up to the user
+settling the list. Then ask the user whether to go on to the batches now, or to stop
+there: a later `/stir:stir` finds the list. When they stop, the spec and the list stay
+uncommitted: stir commits them with the tests of the first batch.
 
 Read the spec and the list. When the spec leaves a question open that the list depends on,
 ask the user.
@@ -184,8 +197,9 @@ Start a `stir:test-writer` subagent (Agent tool) with:
 - the path of the spec;
 - **the section of the batch, copied from the list**, in full: it is the contract of the
   test writer and of the test code reviewer, and neither can change it;
-- what you decided that the spec does not say. Changes to existing tests reach it through
-  the batch's `Updated` and `Deleted` sections, not through your brief;
+- the names of the project's skills for the kind of code the batch adds, to load
+  (`test-list.md`, section 2). Decisions reach it through the spec, changes to existing
+  tests through the batch's `Updated` and `Deleted` sections: not through your brief;
 - what the batches before built, when it matters: the entry points and modules that exist
   now.
 
@@ -252,9 +266,10 @@ with a fresh reviewer when the fixes were large; otherwise go on.
 ### 4.4 The implementer
 
 Start the `stir:implementer` subagent with: the intent, the test files of the batch, the
-command that runs them, and the path of the list as a protected file. Not the spec, not the
-list's content, not how to write the code: the tests say what it must do, and the code is
-the implementer's to design.
+command that runs them, the path of the list as a protected file, and the names of the
+project's skills for the kind of code it writes, to load. Not the spec, not the list's
+content, not how to write the code: the tests say what it must do, and the code is the
+implementer's to design, within the project's conventions.
 
 It hands back one of:
 

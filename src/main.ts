@@ -60,13 +60,16 @@ function protectPaths(io: Io, root: string, given: string[]): { inside: string[]
   return { inside, outside };
 }
 
-function targetBranch(current: string, name: string | undefined): string {
+function targetBranch(current: string, name: string | undefined, root: string): string {
   if (name === undefined) {
     if (current === "") throw new StirError("HEAD is detached: switch to a branch, or give --branch <name>");
     return current;
   }
-  if (!KEBAB.test(name)) throw new StirError("--branch needs a name in kebab-case: the branch is stir/<name>");
-  return `stir/${name}`;
+  const branch = `stir/${name}`;
+  if (!gitOk(["check-ref-format", "--branch", branch], root)) {
+    throw new StirError(`--branch: ${branch} is not a valid branch name for git`);
+  }
+  return branch;
 }
 
 function commitBaseline(io: Io, { positionals, values }: Args): number {
@@ -84,7 +87,7 @@ function commitBaseline(io: Io, { positionals, values }: Args): number {
     throw new StirError("the repository has no commit yet");
   }
   const current = git(["branch", "--show-current"], root).trim();
-  const branch = targetBranch(current, values.branch);
+  const branch = targetBranch(current, values.branch, root);
   if (existing !== null && (branch !== existing.branch || current !== existing.branch)) {
     throw new StirError(`batch "${batch}" is in progress on ${existing.branch}: switch back to it first`);
   }
@@ -204,7 +207,7 @@ function config(io: Io, { positionals }: Args): void {
       `- Implementer checks, a FINISHED of the implementer must pass them, in order:\n${list(values.implementerChecks)}`,
       `- Review rounds: at least ${values.minReviewRounds}, at most ${values.maxReviewRounds}`,
       `- Test list review rounds: at most ${values.maxListReviewRounds}`,
-      `- Directory of the test lists: \`${values.testListDir}\``,
+      `- Directory of the test lists and the specs stir writes: \`${values.testListDir}\``,
     ].join("\n"),
   );
 }

@@ -32,7 +32,7 @@ describe("config", () => {
         "  - types: `tsc --noEmit`",
         "- Review rounds: at least 1, at most 4",
         "- Test list review rounds: at most 2",
-        "- Directory of the test lists: `docs/cases`",
+        "- Directory of the test lists and the specs stir writes: `docs/cases`",
         "",
       ].join("\n"),
     );
@@ -43,7 +43,7 @@ describe("config", () => {
     assert.match(result.stdout, /- Command listing the tests: \(none\)\n/);
     assert.match(result.stdout, /- Test writer checks, a FINISHED of the test writer and `stirctl baseline` must pass them, in order:\n {2}\(none\)\n/);
     assert.match(result.stdout, /- Implementer checks, a FINISHED of the implementer must pass them, in order:\n {2}\(none\)\n/);
-    assert.match(result.stdout, /- Review rounds: at least 1, at most 5\n- Test list review rounds: at most 3\n- Directory of the test lists: `context\/tests`\n$/);
+    assert.match(result.stdout, /- Review rounds: at least 1, at most 5\n- Test list review rounds: at most 3\n- Directory of the test lists and the specs stir writes: `context\/stir`\n$/);
   });
 
   test("prefers stir.local.json", async () => {
@@ -60,7 +60,7 @@ describe("config", () => {
     assert.equal((await stirctl(dir, ["config", "protected"])).stdout, '["test/**","fixtures/**"]\n');
     assert.equal((await stirctl(dir, ["config", "testWriterChecks"])).stdout, '[{"name":"format","run":"prettier --check test"}]\n');
     assert.equal((await stirctl(project({ protected: ["test/**"] }), ["config", "minReviewRounds"])).stdout, "1\n");
-    assert.equal((await stirctl(project({ protected: ["test/**"] }), ["config", "testListDir"])).stdout, "context/tests\n");
+    assert.equal((await stirctl(project({ protected: ["test/**"] }), ["config", "testListDir"])).stdout, "context/stir\n");
     assert.equal((await stirctl(dir, ["config", "testListDir"])).stdout, "docs/cases\n");
   });
 

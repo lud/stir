@@ -35,7 +35,7 @@ export type Config = {
   testListDir: string;
 };
 
-export const DEFAULTS = { minReviewRounds: 1, maxReviewRounds: 5, maxListReviewRounds: 3, testListDir: "context/tests" };
+export const DEFAULTS = { minReviewRounds: 1, maxReviewRounds: 5, maxListReviewRounds: 3, testListDir: "context/stir" };
 
 export function configFile(cwd: string): string {
   const root = repoRoot(cwd);

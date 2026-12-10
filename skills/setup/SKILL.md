@@ -210,8 +210,10 @@ file, a construct the linter rejects.
 
 `minReviewRounds` (1 by default) and `maxReviewRounds` (5 by default): the rounds of the
 code review, the first being two reviewers at once. `maxListReviewRounds` (3 by default):
-the cap of the test list review. `testListDir` (`context/tests` by default): the directory
-of the test lists. Keep the defaults unless the user wants others.
+the cap of the test list review. `testListDir` (`context/stir` by default): the directory
+of the test lists, and of the specs stir writes when the spec is not a file. Set it to the
+directory of the specs to have each list beside its spec. Keep the defaults unless the user
+wants others.
 
 ## 7. Write and try
 

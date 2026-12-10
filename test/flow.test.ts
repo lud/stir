@@ -336,11 +336,20 @@ describe("batches", () => {
     assert.equal(git(["rev-parse", "main"], dir).trim(), head(dir, "HEAD~1"));
   });
 
-  test("baseline refuses a branch name that is not in kebab-case", async () => {
+  test("baseline takes any branch name git takes", async () => {
     const dir = project();
     write(dir, { "test/a.test": "a\n" });
-    const result = await stirctl(dir, ["baseline", "demo", "--branch", "Feature"]);
-    assert.equal(result.stderr, "stirctl: --branch needs a name in kebab-case: the branch is stir/<name>\n");
+    assert.equal((await stirctl(dir, ["baseline", "demo", "--branch", "004.spec.Foo/ENG-12_bar"])).code, 0);
+    assert.equal(branch(dir), "stir/004.spec.Foo/ENG-12_bar");
+  });
+
+  test("baseline refuses a branch name git refuses, before committing", async () => {
+    const dir = project();
+    write(dir, { "test/a.test": "a\n" });
+    const result = await stirctl(dir, ["baseline", "demo", "--branch", "a..b"]);
+    assert.equal(result.stderr, "stirctl: --branch: stir/a..b is not a valid branch name for git\n");
+    assert.equal(branch(dir), "main");
+    assert.equal(git(["status", "--porcelain", "--untracked-files=all"], dir).trim(), "?? test/a.test");
   });
 
   test("baseline refuses a detached HEAD without --branch", async () => {
