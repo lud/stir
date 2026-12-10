@@ -30,7 +30,7 @@ The configuration now:
 
 ## 1. Prerequisites
 
-- A git repository with at least one commit: `stirctl start` branches from it.
+- A git repository with at least one commit: `stirctl baseline` branches from it.
 - Node 22.18 or later on the `PATH` (`node --version`): `stirctl` runs on it.
 - The `excuse` skill, when it is not among your skills: tell the user to install it with
   `npx skills add lud/excuse-cli`. The usual check of stir is `excuse check
@@ -166,7 +166,7 @@ files half written. For each one:
 
 - Its commands become checks, when the checks above do not cover them yet.
 - The hook stays, for sessions without stir, and skips while a batch is in progress: the
-  file `$(git rev-parse --git-dir)/stir/batch.json` exists from `stirctl start` to
+  file `$(git rev-parse --git-dir)/stir/batch.json` exists from `stirctl baseline` to
   `stirctl finish`. Propose the change to a hook of the project, for example
   `test -e "$(git rev-parse --git-dir)/stir/batch.json" || <command>`. A hook of a plugin
   is not the project's to change: tell the user it will interfere, so they can ask its
@@ -179,8 +179,8 @@ files half written. For each one:
 
 `testWriterChecks`: the commands a `FINISHED` of the test writer must pass, in order, each
 run with `sh -c` from the root of the repository, the same shape as `implementerChecks`.
-`stirctl start` runs them too before it commits the tests: the first that fails stops
-`start` with its output, and nothing is committed. They catch what the test writer leaves
+`stirctl baseline` runs them too before it commits the tests: the first that fails stops
+`baseline` with its output, and nothing is committed. They catch what the test writer leaves
 in the tests and the implementer cannot fix, the tests being protected: an unformatted test
 file, a construct the linter rejects.
 
@@ -203,7 +203,7 @@ file, a construct the linter rejects.
     configuration leaves the tests out (its `include` or `exclude`), look for the one that
     covers them (a `tsconfig.test.json`, a `tsconfig` in `test/`), or ask the user
     whether to add one that extends it.
-- Not the tests: they fail on purpose when `start` runs, the code not being written yet.
+- Not the tests: they fail on purpose when `baseline` runs, the code not being written yet.
 - None is fine: `testWriterChecks` is optional.
 
 ## 6. Review rounds and test lists
@@ -263,7 +263,7 @@ Then:
 2. Run each implementer check and test writer check once and tell the user whether it passes on the code
    as it is: a check that fails now will fail every `FINISHED`, whatever the implementer
    does, and a test writer check that fails now will refuse every `FINISHED` of the test writer
-   and stop every `stirctl start`.
+   and stop every `stirctl baseline`.
 3. For teammates to get stir, the plugin is enabled at project scope: `enabledPlugins` in
    the committed `.claude/settings.json`, with the plugin's ID as `/plugin` shows it
    (`stir@<marketplace>`). Not needed when the user loads it with `--plugin-dir`.

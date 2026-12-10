@@ -13,7 +13,7 @@ describe("arguments", () => {
       const result = await stirctl(repo(), argv);
       assert.equal(result.code, 2);
       assert.equal(result.stdout, "");
-      assert.match(result.stderr, /^Usage: stirctl <command>\n\n {2}start <batch>/);
+      assert.match(result.stderr, /^Usage: stirctl <command>\n\n {2}baseline <batch>/);
     });
   }
 
@@ -38,7 +38,7 @@ describe("arguments", () => {
 
 describe("errors", () => {
   test("outside a git repository", async () => {
-    for (const command of ["start demo", "verify", "commit-round x", "finish x", "status", "config"]) {
+    for (const command of ["baseline demo", "verify", "commit-round x", "finish x", "status", "config"]) {
       const result = await stirctl(tempDir(), command.split(" "));
       assert.deepEqual(result, { code: 2, stdout: "", stderr: "stirctl: not in a git repository\n" }, command);
     }

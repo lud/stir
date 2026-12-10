@@ -25,7 +25,7 @@ describe("config", () => {
         "- Read from: `.claude/stir.json`",
         "- Protected paths (the tests): `test/**`, `fixtures/**`",
         "- Command listing the tests: `node --test --list`",
-        "- Test writer checks, a FINISHED of the test writer and `stirctl start` must pass them, in order:",
+        "- Test writer checks, a FINISHED of the test writer and `stirctl baseline` must pass them, in order:",
         "  - format: `prettier --check test`",
         "- Implementer checks, a FINISHED of the implementer must pass them, in order:",
         "  - tests: `node --test`",
@@ -41,7 +41,7 @@ describe("config", () => {
   test("shows the defaults of a minimal configuration", async () => {
     const result = await stirctl(project({ protected: ["test/**"] }), ["config"]);
     assert.match(result.stdout, /- Command listing the tests: \(none\)\n/);
-    assert.match(result.stdout, /- Test writer checks, a FINISHED of the test writer and `stirctl start` must pass them, in order:\n {2}\(none\)\n/);
+    assert.match(result.stdout, /- Test writer checks, a FINISHED of the test writer and `stirctl baseline` must pass them, in order:\n {2}\(none\)\n/);
     assert.match(result.stdout, /- Implementer checks, a FINISHED of the implementer must pass them, in order:\n {2}\(none\)\n/);
     assert.match(result.stdout, /- Review rounds: at least 1, at most 5\n- Test list review rounds: at most 3\n- Directory of the test lists: `context\/tests`\n$/);
   });

@@ -87,8 +87,8 @@ export async function stirctl(cwd: string, argv: string[], stdin = ""): Promise<
 export async function started(config: object = CONFIG): Promise<string> {
   const dir = project(config);
   write(dir, { "test/a.test": "a\n", "names.txt": "first\nsecond\n" });
-  const result = await stirctl(dir, ["start", "demo", "--branch", "demo"]);
-  if (result.code !== 0) throw new Error(`start failed: ${result.stderr}`);
+  const result = await stirctl(dir, ["baseline", "demo", "--branch", "demo"]);
+  if (result.code !== 0) throw new Error(`baseline failed: ${result.stderr}`);
   return dir;
 }
 

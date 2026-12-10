@@ -42,7 +42,7 @@ skill: it says how the tool works and how to fix what `excuse check` reports.
 **Check results.** The code reviewers get the results of the checks that passed on the
 code they review, from a hook, as they start: the test code reviewer the test writer
 checks, the impl code reviewer the implementer checks. You do not relay them. Start a
-reviewer after the checks passed on the code it reviews (after `stirctl start` for the
+reviewer after the checks passed on the code it reviews (after `stirctl baseline` for the
 tests, after `stirctl verify` prints `OK` for the code): when the code changed since, the
 reviewer is told the results may not hold.
 
@@ -91,7 +91,7 @@ several sessions often run on it, one after the other:
 
 - a `stir/` branch whose scope is the feature you implement, or a broader one: stay on it;
 - the default branch (`main`, `master`): you will create one with `--branch <name>` on the
-  first `stirctl start`, `<name>` in kebab-case after the feature, the name of its test
+  first `stirctl baseline`, `<name>` in kebab-case after the feature, the name of its test
   list when there is one;
 - any other branch, or a `stir/` branch for something else: ask the user. They may say to
   go on anyway: then stay on it.
@@ -173,7 +173,7 @@ some only.
 
 The list stays editable while the batches run: a change of behaviour goes to the user, a
 rewording does not. Any change to the list, like any change to the tests, is followed by
-`stirctl start <batch>` before an implementer works again (step 4.2).
+`stirctl baseline <batch>` before an implementer works again (step 4.2).
 
 ## 4. Each batch
 
@@ -210,14 +210,14 @@ It hands back one of:
 ### 4.2 Commit the tests
 
 ```
-stirctl start <batch> --protect <path of the list> [--branch <name>]
+stirctl baseline <batch> --protect <path of the list> [--branch <name>]
 ```
 
 `--branch` on the first batch only, when you create the branch (step 1). `--protect` adds
 the list to the protected paths of the batch: it is committed with the tests, and the gate
 refuses an implementer that changes it. A list outside the repository is ignored.
 
-The first `stirctl start` of a batch commits every uncommitted change of the working tree
+The first `stirctl baseline` of a batch commits every uncommitted change of the working tree
 with the tests: since step 1, that is only the work of the batch. It first runs the test
 writer checks of the configuration: when one fails, it prints `FAILED` with the output and
 changes nothing: fix the tests (or resume the test writer), and run it again. Then it
@@ -225,7 +225,7 @@ commits, records the baseline and lists the tests. **Keep the baseline SHA it pr
 check the implementer's work against it, not against anything on disk. It also prints the
 ranges the reviewers get.
 
-**After any change to the tests or the list, run `stirctl start <batch>` again before the
+**After any change to the tests or the list, run `stirctl baseline <batch>` again before the
 implementer works on them, started fresh or resumed with SendMessage.** It commits the
 tests and records a new baseline. Without it, the gate compares the implementer's work with
 the old baseline and refuses it for your changes, telling it to restore the tests: it
@@ -237,7 +237,7 @@ to keep there.
 
 Start two fresh `stir:test-code-reviewer` subagents at once, each with the path of the
 spec, the section of the batch copied from the list, and the range of the tests:
-`<base>..<baseline>`, as `stirctl start` printed it. Not the test writer's report.
+`<base>..<baseline>`, as `stirctl baseline` printed it. Not the test writer's report.
 
 Judge the findings (see "Judging findings"): accepted, rejected, or a spec gap for the
 user. Then:
@@ -246,7 +246,7 @@ user. Then:
 - larger ones: resume the test writer (SendMessage) with the accepted findings, in your own
   words. Its `FINISHED` goes through the gate again.
 
-Then `stirctl start <batch>` again (a new baseline, keep the new SHA). Run another round
+Then `stirctl baseline <batch>` again (a new baseline, keep the new SHA). Run another round
 with a fresh reviewer when the fixes were large; otherwise go on.
 
 ### 4.4 The implementer
@@ -264,13 +264,13 @@ It hands back one of:
   test-excuses.txt coveralls.json`, ...): each excuse covers code that must exist and no
   test can reach, and no file left the coverage report to dodge the check. Code that is
   not needed: send the implementer back to remove it. A behaviour the code gets wrong is a
-  test that is missing: write it (or have the test writer write it), run `stirctl start
+  test that is missing: write it (or have the test writer write it), run `stirctl baseline
   <batch>` again (a new baseline, keep the new SHA), and send the implementer back to make
   it green.
 - `BLOCKED`: it says some tests conflict with each other. Judge it against the spec. The gate lets a `BLOCKED` through only with the tests as the baseline left them, so
   what you change in them next is yours. The tests are right and can pass: send the
   implementer back with the explanation (how they fit together, not how to write the
-  code). A test is wrong: fix it, run `stirctl start <batch>` again (a new baseline, keep
+  code). A test is wrong: fix it, run `stirctl baseline <batch>` again (a new baseline, keep
   the new SHA), and send the implementer back. Its work so far stays uncommitted: the next
   `commit-round` commits it. The spec has a gap: ask the user.
 - No report: resume it once with SendMessage, or treat it as stuck and tell the user.
@@ -289,7 +289,7 @@ one. Each round:
 2. Judge the findings (see "Judging findings"): accepted, rejected, or a spec gap for the
    user.
 3. Every accepted finding on behaviour (a bug, a departure from the spec) becomes a test:
-   add or tighten it, yourself or through the test writer, then run `stirctl start
+   add or tighten it, yourself or through the test writer, then run `stirctl baseline
    <batch>` again (a new baseline, keep the new SHA). Behaviour never reaches the
    implementer as an instruction: a failing test is how it learns of it.
 4. Resume the implementer (SendMessage), or start a fresh one with a summary when its

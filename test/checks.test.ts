@@ -24,7 +24,7 @@ function context(output: Awaited<ReturnType<typeof hook>>): string {
 }
 
 describe("saved check results", () => {
-  test("start saves the test writer checks with their output", async () => {
+  test("baseline saves the test writer checks with their output", async () => {
     const dir = await started(CHECKED);
     assert.deepEqual(readChecks(dir, "test-writer")?.outputs, [{ name: "lint", run: "echo linted", output: "linted" }]);
     assert.equal(readChecks(dir, "implementer"), null);
@@ -75,10 +75,10 @@ describe("saved check results", () => {
   });
 });
 
-test("a gitignored stir.local.json works with start, verify and commit-round", async () => {
+test("a gitignored stir.local.json works with baseline, verify and commit-round", async () => {
   const dir = project();
   write(dir, { ".gitignore": ".claude/stir.local.json\n", ".claude/stir.local.json": JSON.stringify(CHECKED), "test/a.test": "a\n" });
-  assert.equal((await stirctl(dir, ["start", "demo"])).code, 0);
+  assert.equal((await stirctl(dir, ["baseline", "demo"])).code, 0);
   write(dir, { "src/done.txt": "done\n" });
   assert.equal((await stirctl(dir, ["verify"])).stdout, "OK\n");
   assert.match((await stirctl(dir, ["commit-round", "round"])).stdout, /^[0-9a-f]{40}\n$/);

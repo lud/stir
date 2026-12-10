@@ -248,14 +248,14 @@ export async function gate(io: Io): Promise<void> {
 function launchProblem(cwd: string): string | null {
   const state = readBatch(cwd);
   if (state === null) {
-    return "No batch is in progress: run `stirctl start <batch>` first. It commits the tests and records the baseline the gate checks the implementer against.";
+    return "No batch is in progress: run `stirctl baseline <batch>` first. It commits the tests and records the baseline the gate checks the implementer against.";
   }
   const { changed, untracked } = protectedChanges(readConfig(cwd), state, cwd);
   const files = [changed, untracked.split("\n").filter(Boolean).map((file) => `??\t${file}`).join("\n")].filter(Boolean).join("\n");
   if (files === "") return null;
   return (
     `The protected files changed since the baseline ${state.baseline.slice(0, 12)}:\n${files}\n\n` +
-    `Run \`stirctl start ${state.batch}\` to commit them and record a new baseline, then start the implementer. ` +
+    `Run \`stirctl baseline ${state.batch}\` to commit them and record a new baseline, then start the implementer. ` +
     "Without it, the gate refuses the implementer's work for your changes to the tests."
   );
 }

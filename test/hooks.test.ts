@@ -99,7 +99,7 @@ describe("launch", () => {
     const dir = project();
     assert.equal(
       reason(await hook(dir, "launch", agent("stir:implementer"))),
-      "stir refused to start the implementer. No batch is in progress: run `stirctl start <batch>` first. " +
+      "stir refused to start the implementer. No batch is in progress: run `stirctl baseline <batch>` first. " +
         "It commits the tests and records the baseline the gate checks the implementer against.",
     );
     assert.equal(lastDecision(dir), "denied");
@@ -112,7 +112,7 @@ describe("launch", () => {
       reason(await hook(dir, "launch", agent("stir:implementer"))),
       `stir refused to start the implementer. The protected files changed since the baseline ${head(dir).slice(0, 12)}:\n` +
         "M\ttest/a.test\n??\ttest/b.test\n\n" +
-        "Run `stirctl start demo` to commit them and record a new baseline, then start the implementer. " +
+        "Run `stirctl baseline demo` to commit them and record a new baseline, then start the implementer. " +
         "Without it, the gate refuses the implementer's work for your changes to the tests.",
     );
     assert.equal(lastDecision(dir), "denied");
@@ -121,7 +121,7 @@ describe("launch", () => {
   test("refuses the implementer when a path given to --protect changed", async () => {
     const dir = project();
     write(dir, { "test/a.test": "a\n", "docs/list.md": "- a\n" });
-    await stirctl(dir, ["start", "demo", "--protect", "docs/list.md"]);
+    await stirctl(dir, ["baseline", "demo", "--protect", "docs/list.md"]);
     write(dir, { "docs/list.md": "- b\n" });
     assert.match(reason(await hook(dir, "launch", agent("stir:implementer"))) ?? "", /M\tdocs\/list\.md/);
   });

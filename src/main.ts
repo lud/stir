@@ -12,7 +12,7 @@ import { listTests, pathspecs, runChecks, verifyAll } from "./verify.ts";
 
 const USAGE = `Usage: stirctl <command>
 
-  start <batch> [--branch <name>] [--protect <path>]...
+  baseline <batch> [--branch <name>] [--protect <path>]...
                                Run the test writer checks, commit the tests of the batch, record
                                the baseline. On the branch stir/<name>, created when missing, or
                                on the current branch. --protect adds a path to the protected paths
@@ -69,10 +69,10 @@ function targetBranch(current: string, name: string | undefined): string {
   return `stir/${name}`;
 }
 
-function start(io: Io, { positionals, values }: Args): number {
+function commitBaseline(io: Io, { positionals, values }: Args): number {
   const batch = positionals[0];
   if (!batch || !KEBAB.test(batch)) {
-    throw new StirError("start needs a batch name in kebab-case: stirctl start <batch>");
+    throw new StirError("baseline needs a batch name in kebab-case: stirctl baseline <batch>");
   }
   const root = requireRoot(io);
   const config = readConfig(root);
@@ -93,7 +93,7 @@ function start(io: Io, { positionals, values }: Args): number {
   }
   const { problems, outputs } = runChecks(config.testWriterChecks, root);
   if (problems.length > 0) {
-    print(io, `FAILED\n\n${problems.join("\n\n")}\n\nNothing was committed: fix it, then run \`stirctl start ${batch}\` again.`);
+    print(io, `FAILED\n\n${problems.join("\n\n")}\n\nNothing was committed: fix it, then run \`stirctl baseline ${batch}\` again.`);
     return 1;
   }
   if (branch !== current) {
@@ -200,7 +200,7 @@ function config(io: Io, { positionals }: Args): void {
       `- Read from: \`${file}\``,
       `- Protected paths (the tests): ${values.protected.map((glob) => `\`${glob}\``).join(", ")}`,
       `- Command listing the tests: ${values.listTests ? `\`${values.listTests}\`` : "(none)"}`,
-      `- Test writer checks, a FINISHED of the test writer and \`stirctl start\` must pass them, in order:\n${list(values.testWriterChecks)}`,
+      `- Test writer checks, a FINISHED of the test writer and \`stirctl baseline\` must pass them, in order:\n${list(values.testWriterChecks)}`,
       `- Implementer checks, a FINISHED of the implementer must pass them, in order:\n${list(values.implementerChecks)}`,
       `- Review rounds: at least ${values.minReviewRounds}, at most ${values.maxReviewRounds}`,
       `- Test list review rounds: at most ${values.maxListReviewRounds}`,
@@ -217,7 +217,7 @@ function status(io: Io): void {
 type Command = { options?: ParseArgsOptionsConfig; run: (io: Io, args: Args) => number | void | Promise<void> };
 
 const COMMANDS: Record<string, Command> = {
-  start: { options: { branch: { type: "string" }, protect: { type: "string", multiple: true } }, run: start },
+  baseline: { options: { branch: { type: "string" }, protect: { type: "string", multiple: true } }, run: commitBaseline },
   verify: { options: { baseline: { type: "string" } }, run: verify },
   "commit-round": { run: commitRound },
   finish: { run: finish },
