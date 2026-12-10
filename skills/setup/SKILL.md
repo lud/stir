@@ -32,13 +32,18 @@ The configuration now:
 
 - A git repository with at least one commit: `stirctl baseline` branches from it.
 - Node 22.18 or later on the `PATH` (`node --version`): `stirctl` runs on it.
-- The `excuse` skill, when it is not among your skills: tell the user to install it with
-  `npx skills add lud/excuse-cli`. The usual check of stir is `excuse check
-  --run-coverage`: the tests are green and every uncovered line is excused. The skill
-  installs the `excuse` binary (its `install.md`) and sets up a project for it. stir can do
-  without `excuse`, with a check that only runs the tests. When the project has no
-  `test-excuses.txt`, ask whether to set up `excuse` now (recommended) or check the tests
-  only, and name the coverage tool the setup would add.
+- `excuse`, the skill and the binary. The usual check of stir is `excuse check
+  --run-coverage`: the tests are green and every uncovered line is excused.
+  - The `excuse` skill, when it is not among your skills: tell the user to install it with
+    `npx skills add lud/excuse-cli`.
+  - The `excuse` binary on the `PATH` (`excuse --version`). When the command is not found,
+    load the `excuse` skill and install the binary as its `install.md` says, once the user
+    agrees. Run `excuse --version` again to confirm.
+
+  stir can do without `excuse`, with a check that only runs the tests. When the project has
+  no `test-excuses.txt`, ask whether to set up `excuse` now (recommended) or check the tests
+  only, and name the coverage tool the setup would add. Setting it up needs both the skill
+  and the binary.
 
 ## 2. Protected paths
 
