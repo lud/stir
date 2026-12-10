@@ -177,6 +177,9 @@ files half written. For each one:
   finish`, for example `test -e "$(git rev-parse --git-dir)/stir/batch.json" ||
   <command>`. A hook of a plugin is not the project's to change: tell the user it will
   interfere, so they can ask its author for the same skip.
+- A hook of the project that already skips during a batch (it tests
+  `stir/batch.json`, as an earlier stir setup proposed) is the user checks done by hand:
+  propose to migrate it, its commands as user checks and the hook removed.
 - A hook in `.claude/settings.local.json` is likely private to the user: ask before
   turning its commands into checks of the shared `.claude/stir.json`. When they stay
   private, advise `.claude/stir.local.json` (see below) for these checks.
