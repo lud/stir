@@ -165,24 +165,11 @@ In TypeScript:
 
 Look at the hooks too: the project's (`.claude/settings.json`,
 `.claude/settings.local.json`) and those of its plugins. A `Stop` hook that checks the
-whole tree (tests, formatter, linter, `excuse`) does the gate's job outside stir, and
-fails while a batch is in progress: the tests are red until the implementer is done, its
-files half written. For each one:
-
-- Its commands become checks, when the checks above do not cover them yet.
-- The user checks (section 6) do its job outside batches: propose to remove a hook of the
-  project and run its commands as user checks. Kept, both run the same checks at the end
-  of a turn. A user who keeps it makes it skip while a batch is in progress: the file
-  `$(git rev-parse --git-dir)/stir/batch.json` exists from `stirctl baseline` to `stirctl
-  finish`, for example `test -e "$(git rev-parse --git-dir)/stir/batch.json" ||
-  <command>`. A hook of a plugin is not the project's to change: tell the user it will
-  interfere, so they can ask its author for the same skip.
-- A hook of the project that already skips during a batch (it tests
-  `stir/batch.json`, as an earlier stir setup proposed) is the user checks done by hand:
-  propose to migrate it, its commands as user checks and the hook removed.
-- A hook in `.claude/settings.local.json` is likely private to the user: ask before
-  turning its commands into checks of the shared `.claude/stir.json`. When they stay
-  private, advise `.claude/stir.local.json` (see below) for these checks.
+whole tree (tests, formatter, linter, `excuse`) runs checks the project relies on: its
+commands become checks, when the checks above do not cover them yet. What becomes of the
+hook itself is in section 6. A hook in `.claude/settings.local.json` is likely private to
+the user: ask before turning its commands into checks of the shared `.claude/stir.json`.
+When they stay private, advise `.claude/stir.local.json` (section 8) for these checks.
 
 ## 5. Test writer checks
 
@@ -246,9 +233,24 @@ the user, with the times, whether to turn the hook on:
   a reason.
 - Off: `"userChecks": []`. The hook does nothing.
 
-When the project runs `excuse`'s own hook (`excuse hook claude-code check` in its `Stop`
-hooks) and the user checks run `excuse check`, the coverage runs twice at the end of a
-turn: propose to keep one, the user checks by default (they skip during a batch).
+The `Stop` hooks that check the whole tree (section 4) do the user checks' job, and fail
+while a batch is in progress: the tests are red until the implementer is done, its files
+half written. For each one:
+
+- A hook of the project: propose to remove it, its commands being checks now. Kept, it
+  runs the same checks as the user checks at the end of a turn. A user who keeps it, or
+  turns the user checks off, makes it skip while a batch is in progress: the file
+  `$(git rev-parse --git-dir)/stir/batch.json` exists from `stirctl baseline` to `stirctl
+  finish`, for example `test -e "$(git rev-parse --git-dir)/stir/batch.json" ||
+  <command>`.
+- A hook of the project that already skips during a batch (it tests `stir/batch.json`, as
+  an earlier stir setup proposed) is the user checks done by hand: propose to migrate it,
+  its commands as user checks and the hook removed.
+- `excuse`'s own hook (`excuse hook claude-code check`): when the user checks run `excuse
+  check`, the coverage runs twice at the end of a turn. Propose to keep one, the user
+  checks by default (they skip during a batch).
+- A hook of a plugin is not the project's to change: tell the user it will interfere, so
+  they can ask its author for the same skip.
 
 A user who wants it on or off for themselves only, the team choosing otherwise, sets
 `userChecks` in `.claude/stir.local.json` (section 8).
