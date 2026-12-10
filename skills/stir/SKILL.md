@@ -112,12 +112,12 @@ conversation: a decision only in your conversation is one the test writer and th
 reviewers never see. In a spec the user wrote, add it to a `## Decided with the user`
 section at its end, created the first time.
 
-Then the test list. The user gives its path, or a rule of the project says where it is;
-otherwise its path comes from the spec's, as `test-list.md` (in this skill's directory)
-says in section 1. When the user names neither a spec nor a list, look for the unfinished
-lists in the directory of the test lists: the `*.test.md` files with a batch not marked
-`(done)`, or no batch yet. One: confirm it with the user. Several: ask which. None: ask for
-the spec. The first line of a list names its spec.
+Then the test list. Lists are found by their first line, `Spec: <path of the spec>`,
+never by their name. The user gives its path, or a rule of the project says where it is;
+otherwise look in the directory of the test lists for the `*.test.md` file whose first line
+names the spec. When the user names neither a spec nor a list, look there for the
+unfinished lists: the `*.test.md` files with a batch not marked `(done)`, or no batch yet.
+One: confirm it with the user. Several: ask which. None: ask for the spec.
 
 When there is no list, write it now: read `test-list.md` and follow it, up to the user
 settling the list. Then ask the user whether to go on to the batches now, or to stop

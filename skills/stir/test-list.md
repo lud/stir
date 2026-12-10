@@ -7,23 +7,27 @@ list misses is one nobody will test.
 
 ## 1. Where
 
-The list goes where the user says, or where a rule of the project says. Otherwise it goes
-in the directory of the test lists (in the configuration), named after the spec:
+You choose the path of the list once, when you create it. From then on, stir finds a list
+by its first line, never by its name. The path holds to these rules:
 
-- **The spec is a file of the project**: the path of the spec, relative to that directory
-  when the spec is inside it, from the root of the project otherwise, with `.test.md` in
-  place of its extension. With the directory `context/stir`, the spec
-  `context/pm/004.spec.foo.md` gives `context/stir/context/pm/004.spec.foo.test.md`. With
-  the directory `docs/specs`, the spec `docs/specs/api/sync.md` gives
-  `docs/specs/api/sync.test.md`, beside its spec.
-- **The spec is a file outside the project**: its file name, with `.test.md`, at the top
-  of that directory.
-- **You wrote the spec**: it is `<name>.md` at the top of that directory, and the list is
-  `<name>.test.md`, beside it.
+- **Inside the repository**: stir protects the list from the implementer, and a path
+  outside is not protected.
+- **In the directory of the test lists** (in the configuration), its name ending in
+  `.test.md`: that is where stir looks for lists.
+- **Its first line names its spec**, from the root of the project, or by its absolute path
+  when it is outside: `Spec: docs/specs/sync.md`. That is how stir finds the list of a
+  spec, and the spec of a list.
+- **Never where another tool owns the files**, such as the documents of a project
+  management tool, nor under a name taken by another file.
 
-The first line of the list names its spec, from the root of the project (or its absolute
-path when it is outside): `Spec: context/pm/004.spec.foo.md`. A later run finds the spec of
-a list by it.
+Within those, name it so that a reader recognises its spec: the spec's file name, with
+`.test.md` in place of its extension; the name of its folder when the file name says
+nothing (`spec.md`, `README.md`); beside the spec when the spec is in the directory of the
+test lists, as the specs you write are (`<name>.md` gives `<name>.test.md`). When the name is
+taken by the list of another spec, choose another.
+
+The user or a rule of the project may put the list elsewhere: follow them. A list outside
+the directory of the test lists is one a later run finds only by its path.
 
 ## 2. Read first
 
