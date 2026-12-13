@@ -449,6 +449,16 @@ describe("--protect", () => {
     assert.deepEqual(readBatch(dir)?.protect, []);
   });
 
+  test("ignores a path git ignores, and says so", async () => {
+    const dir = project();
+    write(dir, { ".gitignore": ".stir/\n", ".stir/demo.test.md": "- a\n", "test/a.test": "a\n" });
+    const result = await stirctl(dir, ["baseline", "demo", "--protect", ".stir/demo.test.md"]);
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stdout, /\nprotected besides the tests: \(none\)\nignored, git ignores them: \.stir\/demo\.test\.md\n/);
+    assert.deepEqual(readBatch(dir)?.protect, []);
+    assert.equal((await stirctl(dir, ["baseline", "demo", "--protect", ".stir/demo.test.md"])).code, 0);
+  });
+
   test("verify reports a change to the path", async () => {
     const dir = await protectedProject();
     write(dir, { "docs/list.md": "- changed\n", "src/done.txt": "done\n" });

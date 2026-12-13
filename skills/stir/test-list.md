@@ -11,7 +11,9 @@ You choose the path of the list once, when you create it. From then on, stir fin
 by its first line, never by its name. The path holds to these rules:
 
 - **Inside the repository**: stir protects the list from the implementer, and a path
-  outside is not protected.
+  outside is not protected. When the directory of the test lists is one git ignores (a
+  setup the user keeps out of git), the list is not protected either: that is the user's
+  choice.
 - **In the directory of the test lists** (in the configuration), its name ending in
   `.test.md`: that is where stir looks for lists.
 - **Its first line names its spec**, from the root of the project, or by its absolute path

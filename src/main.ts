@@ -17,7 +17,7 @@ const USAGE = `Usage: stirctl <command>
                                Run the test writer checks, commit the tests of the batch, record
                                the baseline. On the branch stir/<name>, created when missing, or
                                on the current branch. --protect adds a path to the protected paths
-                               of the batch.
+                               of the batch, unless it is outside the repository or git ignores it.
   verify [--baseline <sha>]    Check protected paths, test list and the implementer checks
   commit-round <message>       Commit the current changes
   finish <message>             Squash the batch into one commit and clear its state
@@ -54,15 +54,17 @@ function staged(root: string, pathspecs: string[] = ["."]): boolean {
   return !gitOk(["diff", "--cached", "--quiet"], root);
 }
 
-function protectPaths(io: Io, root: string, given: string[]): { inside: string[]; outside: string[] } {
+function protectPaths(io: Io, root: string, given: string[]): { inside: string[]; outside: string[]; ignored: string[] } {
   const inside: string[] = [];
   const outside: string[] = [];
+  const ignored: string[] = [];
   for (const path of given) {
     const fromRoot = relative(root, resolve(io.cwd, path));
     if (fromRoot === "" || fromRoot.startsWith("..") || isAbsolute(fromRoot)) outside.push(path);
+    else if (gitOk(["check-ignore", "-q", "--", fromRoot], root)) ignored.push(path);
     else inside.push(fromRoot);
   }
-  return { inside, outside };
+  return { inside, outside, ignored };
 }
 
 function targetBranch(current: string, name: string | undefined, root: string): string {
@@ -108,7 +110,7 @@ function commitBaseline(io: Io, { positionals, values }: Args): number {
     const exists = gitOk(["rev-parse", "--verify", `refs/heads/${branch}`], root);
     git(exists ? ["switch", "-q", branch] : ["switch", "-q", "-c", branch], root);
   }
-  const { inside, outside } = protectPaths(io, root, values.protect ?? []);
+  const { inside, outside, ignored } = protectPaths(io, root, values.protect ?? []);
   const protect = [...new Set([...(existing?.protect ?? []), ...inside])];
   const base = existing?.base ?? git(["rev-parse", "HEAD"], root).trim();
   const scope = existing === null ? ["."] : pathspecs(config, protect);
@@ -128,6 +130,7 @@ function commitBaseline(io: Io, { positionals, values }: Args): number {
       `baseline: ${baseline}`,
       `protected besides the tests: ${protect.length > 0 ? protect.join(", ") : "(none)"}`,
       ...(outside.length > 0 ? [`ignored, outside the repository: ${outside.join(", ")}`] : []),
+      ...(ignored.length > 0 ? [`ignored, git ignores them: ${ignored.join(", ")}`] : []),
       `tests listed: ${config.listTests ? tests.length : "not available"}`,
     ].join("\n"),
   );

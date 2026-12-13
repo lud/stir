@@ -236,7 +236,8 @@ stirctl baseline <batch> --protect <path of the list> [--branch <name>]
 
 `--branch` on the first batch only, when you create the branch (step 1). `--protect` adds
 the list to the protected paths of the batch: it is committed with the tests, and the gate
-refuses an implementer that changes it. A list outside the repository is ignored.
+refuses an implementer that changes it. A list outside the repository, or one git ignores,
+is not protected: `baseline` says so and goes on.
 
 The first `stirctl baseline` of a batch commits every uncommitted change of the working tree
 with the tests: since step 1, that is only the work of the batch. It first runs the test

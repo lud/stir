@@ -333,4 +333,19 @@ entirely (no merge). It stays out of git: in the global gitignore
 (`**/.claude/stir.local.json`) or the project's `.gitignore`; `stirctl` never commits it
 either way.
 
+A user who wants no trace of stir in the repository (a project whose team does not use
+it) keeps the test lists out of git too: `.claude/stir.local.json` and no
+`.claude/stir.json`, with the test lists in a directory git ignores, for example
+`"testListDir": ".stir"`. Ignore both for this clone only, in `.git/info/exclude`:
+
+```
+.claude/stir.local.json
+.stir/
+```
+
+or for every project in the global gitignore, without touching the project's
+`.gitignore`. The specs stir writes go to that directory too. stir commits the tests and
+the code as usual, but not the lists: a list git ignores is not protected from the
+implementer, and `stirctl baseline` says so.
+
 Close with how to start: `/stir:stir <path of a spec>`.
