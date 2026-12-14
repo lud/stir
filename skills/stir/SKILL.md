@@ -185,10 +185,15 @@ A spec that needs more than 4 batches is too large for one stir run: tell the us
 propose how to split the spec (the parts that stand on their own, in the order to build
 them). The user decides: split it, or go on with more batches.
 
-When you split the list into several batches, ask the user to confirm them before the
-first batch: the names of the batches, in order, what each covers in one line, and the
-number of leaves (tests) in each. Write the headings the user agreed to. One batch, or
-headings the user wrote: go on.
+Before the first batch, tell the user in a message: the path of the list, its summary
+when you wrote it in this run (`test-list.md`, section 5), and the batches to build, in
+order, each with what it covers in one line and its number of leaves (tests). Any question
+comes after that message:
+
+- You split the list into several batches: ask the user to confirm them, and write the
+  headings they agreed to.
+- One batch, or headings the user wrote: end the message saying the first batch starts
+  now, and go on.
 
 The batches marked `(done)` are built. Do the others, in order, unless the user asked for
 some only.

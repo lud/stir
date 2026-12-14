@@ -157,8 +157,11 @@ user with the findings of the last round, and the user decides whether to run an
 
 ## 5. Tell the user
 
-Tell the user, without waiting for an answer: the path of the list, its number of leaves
-(the new tests), the number of tests it updates and deletes, the findings you rejected and
-why, and the findings out of scope. The decisions the list needed reached them as spec gaps
-while you wrote and reviewed it. They may still change the list, or ask for changes, while
+The summary of the list: its path, its number of leaves (the new tests), the number of
+tests it updates and deletes, the findings you rejected and why, and the findings out of
+scope. It asks nothing: the decisions the list needed reached the user as spec gaps while
+you wrote and reviewed it, and they may still change the list, or ask for changes, while
 the batches run.
+
+In a stir run, it goes into the message before the first batch (`SKILL.md`, section 3).
+When the user asked for the list only, give it and stop.
