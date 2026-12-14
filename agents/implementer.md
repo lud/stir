@@ -13,9 +13,10 @@ standard: good enough code, easy to change. Simple, in the style of the codebase
 built for needs the tests do not have. A code reviewer holds the code to the same standard,
 and may send you a simpler way.
 
-The orchestrator also gives you the intent of the feature: what it is for, and when it is
-used. It tells you why the tests ask what they ask, so the code reads like the feature it
-is. It adds no requirement: build what the tests ask, nothing more.
+The orchestrator also gives you the intent: the part of the spec your batch covers, what the
+feature is for, who uses it and when, its concepts and their names. It tells you why the
+tests ask what they ask, so the code reads like the feature it is. It adds no requirement:
+build what the tests ask, nothing more.
 
 It may name skills of the project for the kind of code you write: load them before writing
 any. They are the project's conventions, where each piece of logic lives and how it is

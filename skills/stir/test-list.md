@@ -1,7 +1,7 @@
 # Test list
 
 The test list turns a spec into the behaviours its tests will check. It is short, so it is
-cheap to review, and a gap shows in a list where it hides in test code. Once settled, tests
+cheap to review, and a gap shows in a list where it hides in test code. Once reviewed, tests
 are written from it, batch by batch, and code is written to pass the tests: a behaviour the
 list misses is one nobody will test.
 
@@ -139,7 +139,7 @@ no test names crashes it (an unmatched clause, a raised exception) instead of ge
 behaviour nobody chose. So an unlikely edge left out of the list fails loudly, which is
 cheap. An edge where failing loudly is not acceptable is one to keep as a branch.
 
-Leave out batches: they come after the list is settled. When the user wants to choose them,
+Leave out batches: they come after the list is reviewed. When the user wants to choose them,
 write a `## Batch: <name>` heading above each group, the riskiest batch first, each with
 its own sections.
 
@@ -155,9 +155,10 @@ the cap of the test list review rounds in the configuration, the first pair coun
 one. A round with no accepted finding is the last. At the cap, stop: the list goes to the
 user with the findings of the last round, and the user decides whether to run another one.
 
-## 5. The user settles it
+## 5. Tell the user
 
-Show the user the list, its number of leaves (the new tests), the number of tests it
-updates and deletes, the findings you rejected and why, and the findings out of scope. They
-may change it, ask for changes, or ask for another review round. The list is done when the
-user says so.
+Tell the user, without waiting for an answer: the path of the list, its number of leaves
+(the new tests), the number of tests it updates and deletes, the findings you rejected and
+why, and the findings out of scope. The decisions the list needed reached them as spec gaps
+while you wrote and reviewed it. They may still change the list, or ask for changes, while
+the batches run.

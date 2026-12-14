@@ -1,6 +1,6 @@
 ---
 name: stir
-description: Implement a spec, or a part of it, with the stir flow (Spec → Test list → Tests → Implement → Review), batch by batch. The stir:test-writer subagent writes the tests of a batch from the test list, the stir:implementer subagent writes the code and cannot change the tests, fresh reviewer subagents review the tests, then the code. Without a test list, the orchestrator writes it first, has it reviewed by fresh stir:test-list-reviewer subagents and settled by the user. Use when the user asks to implement a spec with stir, or to write the test list (the test cases) of a spec.
+description: Implement a spec, or a part of it, with the stir flow (Spec → Test list → Tests → Implement → Review), batch by batch. The stir:test-writer subagent writes the tests of a batch from the test list, the stir:implementer subagent writes the code and cannot change the tests, fresh reviewer subagents review the tests, then the code. Without a test list, the orchestrator writes it first, has it reviewed by fresh stir:test-list-reviewer subagents. Use when the user asks to implement a spec with stir, or to write the test list (the test cases) of a spec.
 allowed-tools: Bash(stirctl:*), Bash(${CLAUDE_PLUGIN_ROOT}/bin/stirctl:*)
 ---
 
@@ -18,9 +18,9 @@ the code agree:
   must say what the batch says. `stir:test-code-reviewer` checks them before any code
   exists.
 - `stir:implementer` (a cheaper model) makes the tests green, and that is all it does. It
-  does not read the spec: it gets the intent of the feature from you, in a few sentences.
-  It does not judge the tests: they are its contract, and a gate refuses its work when the
-  tests changed or the checks fail.
+  does not read the spec: it gets from you the intent, the part of the spec its batch
+  covers. It does not judge the tests: they are its contract, and a gate refuses its work
+  when the tests changed or the checks fail.
 - `stir:impl-code-reviewer` reviews the result. A wrong behaviour it finds is a test the
   tests lacked: it comes back as a test, which the implementer then makes green.
 
@@ -59,6 +59,11 @@ must do reaches it as tests, never as instructions on behaviour. Never tell eith
 or the state of stir in the git directory: their prompts speak of the work only. Every finding you pass on is
 an accepted one, written in your own words: a rejected finding an agent reads is one it may
 still act on.
+
+**Asking the user.** Ask every question with the AskUserQuestion tool, never in the text
+of a turn: the run stops only for a decision the user must take (a spec gap, the batches
+when you split the list, a review at its cap, the state of git). Everything else you tell
+the user goes in a message, and the run goes on.
 
 **Strict code.** The implementer handles the cases the tests name, and a case no test
 names crashes the code (an unmatched clause, a raised exception) instead of getting a
@@ -126,10 +131,10 @@ names the spec. When the user names neither a spec nor a list, look there for th
 unfinished lists: the `*.test.md` files with a batch not marked `(done)`, or no batch yet.
 One: confirm it with the user. Several: ask which. None: ask for the spec.
 
-When there is no list, write it now: read `test-list.md` and follow it, up to the user
-settling the list. Then ask the user whether to go on to the batches now, or to stop
-there: a later `/stir:stir` finds the list. When they stop, the spec and the list stay
-uncommitted: stir commits them with the tests of the first batch.
+When there is no list, write it now: read `test-list.md` and follow it. Then go on to the
+batches, unless the user asked for the list only: a later `/stir:stir` finds the list. When
+the run stops there, the spec and the list stay uncommitted: stir commits them with the
+tests of the first batch.
 
 Read the spec and the list. When the spec leaves a question open that the list depends on,
 ask the user.
@@ -180,13 +185,10 @@ A spec that needs more than 4 batches is too large for one stir run: tell the us
 propose how to split the spec (the parts that stand on their own, in the order to build
 them). The user decides: split it, or go on with more batches.
 
-Then write the intent for the implementer: a few sentences on what the feature is for and
-when it is used. No rules, no errors, no edge cases: the tests carry those. It tells the
-implementer why, so that the code reads like the feature.
-
-Confirm the batches and the intent with the user before the first batch: the names of the
-batches, in order, what each covers in one line, and the number of leaves (tests) in
-each. Write the headings the user agreed to.
+When you split the list into several batches, ask the user to confirm them before the
+first batch: the names of the batches, in order, what each covers in one line, and the
+number of leaves (tests) in each. Write the headings the user agreed to. One batch, or
+headings the user wrote: go on.
 
 The batches marked `(done)` are built. Do the others, in order, unless the user asked for
 some only.
@@ -272,6 +274,12 @@ Then `stirctl baseline <batch>` again (a new baseline, keep the new SHA). Run an
 with a fresh reviewer when the fixes were large; otherwise go on.
 
 ### 4.4 The implementer
+
+Write the intent of the batch: the part of the spec it covers, as the spec tells it: what
+the feature is for, who uses it and when, its concepts and their names. As long as it needs
+to be. Nothing on how to build the code, unless the spec requires it: the design is the
+implementer's, within the project's conventions. It adds no requirement: what the code must
+do reaches the implementer as tests.
 
 Start the `stir:implementer` subagent with: the intent, the test files of the batch, the
 command that runs them, the path of the list as a protected file, and the names of the
