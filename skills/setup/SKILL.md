@@ -146,9 +146,11 @@ In Elixir:
 - `mix sobelow --exit` in a Phoenix project that uses Sobelow.
 - `mix libdev.check`: compiler warnings, format, credo, docs, docs coverage, unused
   dependencies, hex audit, sobelow, dialyzer and the tests. Propose `mix libdev.check
-  --failures-only --skip test --skip hex_audit`:
-  - `--failures-only` prints the end of the output of the failing checks and the
-    summary, and keeps the output of the passing ones out.
+  --tool-output failures --skip test --skip hex_audit`:
+  - `--tool-output failures` prints the end of the output of the failing checks and the
+    summary, and keeps the output of the passing ones out. libdev takes it from 0.7.0;
+    with an older libdev in `mix.lock`, use `--failures-only`, its former name, which
+    0.7.0 still accepts with a deprecation warning.
   - The tests run in their own check, above.
   - `hex.audit` fails as soon as an advisory is published against a dependency, a
     failure the implementer cannot fix, often before a fixed version exists: it stays
