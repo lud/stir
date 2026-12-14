@@ -33,7 +33,8 @@ the directory of the test lists is one a later run finds only by its path.
 
 ## 2. Read first
 
-Read the spec, the code it builds on, and the existing tests of that code.
+Read the spec, the code it builds on, and the existing tests of that code: done already
+when you looked for the gaps of the spec (`SKILL.md`, section 2).
 
 When the project has skills or written conventions for the kind of code the spec adds (an
 HTTP client, a database layer, the layout of its modules), load them before writing the
@@ -139,9 +140,9 @@ no test names crashes it (an unmatched clause, a raised exception) instead of ge
 behaviour nobody chose. So an unlikely edge left out of the list fails loudly, which is
 cheap. An edge where failing loudly is not acceptable is one to keep as a branch.
 
-Leave out batches: they come after the list is reviewed. When the user wants to choose them,
-write a `## Batch: <name>` heading above each group, the riskiest batch first, each with
-its own sections.
+Write a `## Batch: <name>` heading above each batch agreed with the user (`SKILL.md`,
+section 3), in their order, each with its own sections. When the user asked for the list
+only, leave out batches: a later run chooses them.
 
 ## 4. Review
 
@@ -152,8 +153,9 @@ spec gap goes to the user.
 
 Then, while a round brings accepted findings, run another with one fresh reviewer, up to
 the cap of the test list review rounds in the configuration, the first pair counting as
-one. A round with no accepted finding is the last. At the cap, stop: the list goes to the
-user with the findings of the last round, and the user decides whether to run another one.
+one. A round with no accepted finding is the last. At the cap, stop the review, and add the
+findings of the last round to the summary: the user may ask for another round while the
+batches run.
 
 ## 5. Tell the user
 

@@ -60,10 +60,11 @@ or the state of stir in the git directory: their prompts speak of the work only.
 an accepted one, written in your own words: a rejected finding an agent reads is one it may
 still act on.
 
-**Asking the user.** Ask every question with the AskUserQuestion tool, never in the text
-of a turn: the run stops only for a decision the user must take (a spec gap, the batches
-when you split the list, a review at its cap, the state of git). Everything else you tell
-the user goes in a message, and the run goes on.
+**When the run stops.** Calling stir means "implement this, test first": the run goes from
+the spec to the last batch on its own. It stops for a decision only the user can take: the
+spec gaps (at the start, or met later by you or an agent) and the batches (section 3). Ask
+the first question of such a stop with the AskUserQuestion tool. Once they answer, talk
+with them as usual until every decision is taken, then go on.
 
 **Strict code.** The implementer handles the cases the tests name, and a case no test
 names crashes the code (an unmatched clause, a raised exception) instead of getting a
@@ -131,13 +132,12 @@ names the spec. When the user names neither a spec nor a list, look there for th
 unfinished lists: the `*.test.md` files with a batch not marked `(done)`, or no batch yet.
 One: confirm it with the user. Several: ask which. None: ask for the spec.
 
-When there is no list, write it now: read `test-list.md` and follow it. Then go on to the
-batches, unless the user asked for the list only: a later `/stir:stir` finds the list. When
-the run stops there, the spec and the list stay uncommitted: stir commits them with the
-tests of the first batch.
-
-Read the spec and the list. When the spec leaves a question open that the list depends on,
-ask the user.
+**Gaps first.** Read the spec, the list when there is one, the code the spec builds on and
+its existing tests, and the project's skills for the kind of code it adds (`test-list.md`,
+section 2). Look for the questions the spec leaves open that the tests depend on: an
+outcome it does not state, a value it does not choose, a failure with no behaviour, two
+rules that disagree. Ask them now, all of them: the rest of the run goes on without the
+user, and a gap found here is one that does not stop it later.
 
 ## 3. Batches
 
@@ -166,17 +166,21 @@ next. Batches are headings in the list:
 Each batch has the sections of the list it needs (`Added`, `Updated`, `Deleted`), and only
 those. An Updated or Deleted entry goes in the batch whose change makes it necessary.
 
-When the list has no `## Batch: <name>` headings, add them:
+### Choosing the batches
 
-- One batch, unless it would be too large to review at once: more than about 80 leaves
-  (the leaves are the tests). Split for size, never for topic. Each batch pays a fixed
-  cost (a test review, a code review, the checks), whatever its size: a batch whose
-  implementation takes minutes still costs as much as a large one. A part under about 20
-  leaves is never a batch of its own: it joins the batch whose actions it touches. When
-  you split, make as few batches as the size allows, the riskiest part first.
-- A batch is large enough to hold the full context of what it covers: a module, the whole
-  suite of an entry point, a family of rules. It may span several `describe` blocks, or
-  cover lines with none.
+When there is no list, or a list without `## Batch: <name>` headings, choose the batches
+from the spec, before writing the list, and from the list when it exists. Not when the user
+asked for the list only: a later run chooses them.
+
+- One batch, unless it would be too large to review at once: more than about 80 tests
+  (the leaves of the list; without a list, estimate them from the spec). A topic alone is
+  no reason for a batch of its own: each batch pays a fixed cost (a test review, a code
+  review, the checks), whatever its size, and a batch whose implementation takes minutes
+  still costs as much as a large one. A part under about 20 tests joins the batch whose
+  actions it touches. When you split, make as few batches as the size allows.
+- A batch holds whole parts of the spec: a module, the whole suite of an entry point, a
+  family of rules. A cut falls between two parts, never through one. A batch may span
+  several `describe` blocks, or cover lines with none.
 - Order them by risk: the batch that touches the unknown dependencies or the hardest
   integration comes first, so a change of direction shows after one batch.
 - The names are short, in kebab-case once turned into the `<batch>` of `stirctl`.
@@ -185,18 +189,32 @@ A spec that needs more than 4 batches is too large for one stir run: tell the us
 propose how to split the spec (the parts that stand on their own, in the order to build
 them). The user decides: split it, or go on with more batches.
 
-Before the first batch, tell the user in a message: the path of the list, its summary
-when you wrote it in this run (`test-list.md`, section 5), and the batches to build, in
-order, each with what it covers in one line and its number of leaves (tests). Any question
-comes after that message:
+### Asking the user
 
-- You split the list into several batches: ask the user to confirm them, and write the
-  headings they agreed to.
-- One batch, or headings the user wrote: end the message saying the first batch starts
-  now, and go on.
+- One sensible cut, a single batch: nothing to ask, go on.
+- One sensible cut, several batches: show them (in order, what each covers in one line,
+  the tests in each, estimated or counted) and ask whether to build them all now, or to
+  stop after each batch.
+- Several sensible cuts: ask which, each cut an option (a single batch says it starts
+  now). When the user picks several batches, ask then whether to build them all now, or to
+  stop after each batch.
+- The list has headings (the user wrote them, or an earlier run): the cut is decided. With
+  more than one batch left to build, ask whether to build them all now, or to stop after
+  each batch.
 
 The batches marked `(done)` are built. Do the others, in order, unless the user asked for
 some only.
+
+### The test list
+
+When there is no list, write it now, with the batches agreed: read `test-list.md` and
+follow it. When the user asked for the list only, stop there: a later `/stir:stir` finds
+it, and the spec and the list stay uncommitted until stir commits them with the tests of
+the first batch.
+
+Before the first batch, tell the user in a message, and go on: the path of the list, its
+summary when you wrote it in this run (`test-list.md`, section 5), and the batches to
+build, in order, each with what it covers in one line and its number of tests.
 
 The list stays editable while the batches run: a change of behaviour goes to the user, a
 rewording does not. Any change to the list, like any change to the tests, is followed by
@@ -347,7 +365,8 @@ stirctl finish "<conventional commit message for the batch>"
 ```
 
 `finish` squashes the batch into one commit on the branch and clears its state. The next
-batch starts again at 4.1, from that commit.
+batch starts again at 4.1, from that commit. When the user chose to stop after each batch,
+report the batch (section 5) and end your turn: the next one starts when they say so.
 
 ## 5. Report
 
