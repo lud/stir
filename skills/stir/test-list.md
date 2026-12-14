@@ -31,24 +31,16 @@ taken by the list of another spec, choose another.
 The user or a rule of the project may put the list elsewhere: follow them. A list outside
 the directory of the test lists is one a later run finds only by its path.
 
-## 2. Read first
-
-Read the spec, the code it builds on, and the existing tests of that code: done already
-when you looked for the gaps of the spec (`SKILL.md`, section 2).
-
-When the project has skills or written conventions for the kind of code the spec adds (an
-HTTP client, a database layer, the layout of its modules), load them before writing the
-list. They decide where each piece of logic lives, and so under which action a leaf goes:
-the adapter that parses a payload, or the feature that uses it. Note their names: the test
-writer and the implementer get them too.
-
-## 3. Write it
+## 2. Write it
 
 The list has up to three sections, each written only when it has entries:
 
 - `### Added`: the new behaviours, as trees (below). Most lists have only this one.
 - `### Updated`: existing tests that must check something else after the change.
 - `### Deleted`: existing tests that go.
+
+When batches were agreed with the user (`SKILL.md`, section 3), each has its
+`## Batch: <name>` heading, in their order, with its own sections.
 
 ### Added
 
@@ -87,9 +79,10 @@ it to the user with the list.
 - **Every rule of the spec**, once, with the order of things when the spec states one.
 - **The edges worth a branch.** Think through the edges of each rule: boundaries, empty and
   missing inputs, combinations of conditions, failures the spec does not name. Keep one
-  when it happens in ordinary use of the feature, or when getting it wrong is silent or
-  destructive: data lost, a file overwritten, a wrong result with no error. Leave out the
-  others (see "Strict code" below).
+  when it happens in ordinary use of the feature (most users meet it, or one user meets it
+  often), or when getting it wrong is silent or destructive (data lost, a file
+  overwritten, a wrong result with no error, private data published). Leave out the others
+  (see "Strict code" below).
 - **Concrete where the spec is**: a value, a message, a path the spec gives is in the leaf.
   Where the spec leaves it open, the leaf stays open too ("a message saying it is
   offline").
@@ -135,35 +128,22 @@ Existing tests the list does not name stay as they are.
 
 ### Strict code
 
-The code written from the list is strict: it handles the cases its tests name, and a case
-no test names crashes it (an unmatched clause, a raised exception) instead of getting a
-behaviour nobody chose. So an unlikely edge left out of the list fails loudly, which is
-cheap. An edge where failing loudly is not acceptable is one to keep as a branch.
+The code is strict (`SKILL.md`, "Strict code"): an edge left out of the list crashes it,
+loudly, which is cheap. An edge where failing loudly is not acceptable is one to keep as a
+branch.
 
-Write a `## Batch: <name>` heading above each batch agreed with the user (`SKILL.md`,
-section 3), in their order, each with its own sections. When the user asked for the list
-only, leave out batches: a later run chooses them.
+## 3. Review
 
-## 4. Review
+Review it with `stir:test-list-reviewer` subagents, each given the path of the spec and the
+path of the list, in rounds and judged as `SKILL.md` says ("Review rounds", "Judging
+findings"), up to the cap of the test list review rounds in the configuration. Fix the
+accepted findings in the list. At the cap, stop the review, and add the findings of the
+last round to the summary: the user may ask for another round while the batches run.
 
-Start two fresh `stir:test-list-reviewer` subagents at once (two Agent calls in one
-message), each with the path of the spec and the path of the list. Judge their findings
-as for every review (see "Judging findings"), and fix the accepted ones in the list. A
-spec gap goes to the user.
-
-Then, while a round brings accepted findings, run another with one fresh reviewer, up to
-the cap of the test list review rounds in the configuration, the first pair counting as
-one. A round with no accepted finding is the last. At the cap, stop the review, and add the
-findings of the last round to the summary: the user may ask for another round while the
-batches run.
-
-## 5. Tell the user
+## 4. Summary
 
 The summary of the list: its path, its number of leaves (the new tests), the number of
 tests it updates and deletes, the findings you rejected and why, and the findings out of
 scope. It asks nothing: the decisions the list needed reached the user as spec gaps while
 you wrote and reviewed it, and they may still change the list, or ask for changes, while
-the batches run.
-
-In a stir run, it goes into the message before the first batch (`SKILL.md`, section 3).
-When the user asked for the list only, give it and stop.
+the batches run. `SKILL.md` says when it goes to the user.

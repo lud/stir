@@ -32,8 +32,10 @@ meets the standard is not a finding.
 tests name that crashes, an error swallowed, an off-by-one, a race, behaviour the spec
 states differently. Find the test that would catch it: a missing case, or an existing test
 too loose to tell (a hard-coded result or a special case for the test's input passes it,
-an assertion that any output matches). Report it when it is likely in real use, or costly
-when wrong: data lost, a file overwritten, a wrong result with no error.
+an assertion that any output matches). Report it when the case happens in ordinary use of
+the feature (most users meet it, or one user meets it often), or getting it wrong is silent
+or destructive (data lost, a file overwritten, a wrong result with no error, private data
+published). A crash or a less helpful message in an unusual situation does not matter.
 
 **Leniency**: the code is meant to be strict: it handles the cases the tests name, and a
 case no test names crashes it (an unmatched clause, a raised exception). A crash on such a
@@ -85,20 +87,22 @@ add is not a finding.
 
 Each finding with:
 
-- **Severity**: `bug` (wrong behaviour the tests let through), `spec` (behaviour the spec
-  states differently, or the spec is ambiguous or silent), `lenient` (a case no test names
-  given a behaviour), `design` (works, but harder to change or read than it should be).
-- **Target**: `tests` for `bug` and `spec`, with the test to add or tighten; `code` for
-  `lenient` and `design`.
+- **Kind**: `bug` (wrong behaviour the tests let through), `spec` (behaviour the spec
+  states differently), `question` (the spec is ambiguous or silent, a decision for the
+  user), `lenient` (a case no test names given a behaviour), `design` (works, but harder to
+  change or read than it should be).
+- **Target**: `tests` for `bug` and `spec`, with the test to add or tighten; `user` for
+  `question`; `code` for `lenient` and `design`.
 - **Where**: `file:line`, and the leaf of the batch it concerns when there is one.
-- **Scenario**: for `bug` and `spec`, what someone does with the product and what goes
-  wrong; for `lenient`, the case and the behaviour it gets; for `design`, the change that
-  this code makes harder. One or two sentences: a finding you cannot give such a scenario
-  is not one to report.
+- **Scenario**: for `bug`, `spec` and `question`, what someone does with the product and
+  what goes wrong; for `lenient`, the case and the behaviour it gets; for `design`, the
+  change that this code makes harder. One or two sentences: a finding you cannot give such
+  a scenario is not one to report.
 - **What**: the problem, and the test or the move you would make. Add `existing` when the
   defect was there before the batch.
 
 No nits: style, naming and taste are not findings, the linters of the project cover what
 matters of them. Lead with what matters: behaviour first, then structure, then the rest. A
-few findings you are sure of beat a long list: one structural problem is a review. Say a real problem plainly, and quantify it when you can. No finding
-is a valid review. End with one line saying whether the batch meets its spec.
+few findings you are sure of beat a long list: one structural problem is a review. Say a
+real problem plainly, and quantify it when you can. No finding is a valid review. End with
+one line saying whether the batch meets its spec.

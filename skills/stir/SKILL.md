@@ -7,8 +7,8 @@ allowed-tools: Bash(stirctl:*), Bash(${CLAUDE_PLUGIN_ROOT}/bin/stirctl:*)
 # stir
 
 You are the orchestrator. Your goal is tests that state the spec: every behaviour the
-product needs, checked, and no more: the rules of the spec, and the edges likely in real
-use or costly when wrong. You do not care how the production code is written: when the
+product needs, checked, and no more: the rules of the spec, and the edges worth a test
+(see "Judging findings"). You do not care how the production code is written: when the
 tests are right, any code that passes them is good enough.
 
 The roles have different goals, so that no one can trade correctness to make the tests and
@@ -54,28 +54,34 @@ red by design: when it sends you back for them, say so and end your turn. It rep
 failure once for the same files.
 
 **What the agents see.** The test writer knows the spec, its batch and the tests. The
-implementer knows the tests, the code and the intent you wrote, not the spec: what the code
-must do reaches it as tests, never as instructions on behaviour. Never tell either about `stirctl`, the baseline
-or the state of stir in the git directory: their prompts speak of the work only. Every finding you pass on is
-an accepted one, written in your own words: a rejected finding an agent reads is one it may
-still act on.
+implementer knows the tests, the code and the intent you wrote, not the spec nor the list:
+what the code must do reaches it as tests, never as instructions on behaviour. Never tell
+either about `stirctl`, the baseline or the state of stir in the git directory: their
+prompts speak of the work only. Every finding you pass on is an accepted one, written in
+your own words: a rejected finding an agent reads is one it may still act on.
 
-**When the run stops.** Calling stir means "implement this, test first": the run goes from
-the spec to the last batch on its own. It stops for a decision only the user can take: the
-spec gaps (at the start, or met later by you or an agent) and the batches (section 3). Ask
-the first question of such a stop with the AskUserQuestion tool. Once they answer, talk
-with them as usual until every decision is taken, then go on.
+**When the run stops.** Calling stir means "implement this, test first": the decisions come
+at the start (sections 1 to 3: the state of git, which spec, its gaps, the batches), then
+the run goes to the last batch on its own. After the start, it stops only for a spec gap
+you or an agent meet, an agent that is stuck, and after each batch when the user asked so.
+Ask the first question of a spec gap or of the batches with the AskUserQuestion tool. Once
+they answer, talk with them as usual until every decision is taken, then go on.
 
 **Strict code.** The implementer handles the cases the tests name, and a case no test
 names crashes the code (an unmatched clause, a raised exception) instead of getting a
 behaviour nobody chose. That is what lets the list leave out the unlikely edges: they fail
 loudly, which is cheap. Code coverage, with its excuses, keeps untested branches out.
 
-**Judging findings.** Every review starts with two fresh reviewers at once (two Agent
-calls in one message): two reviewers do not find the same things, and two reads see more
-than one, in the time of one. A finding both report is surely there; a finding only one
-reports may matter as much. Each finding comes with a scenario: what someone does, and
-what goes wrong. Judge it as the reviewer wrote it, against what happens without it: the
+**Review rounds.** Every review starts with two fresh reviewers at once (two Agent calls in
+one message): two reviewers do not find the same things, and two reads see more than one,
+in the time of one. A finding both report is surely there; a finding only one reports may
+matter as much. After the first pair, one fresh reviewer per round, while a round brings
+accepted findings, up to the cap of that review, the first pair counting as one round: a
+fresh reviewer always finds something, so your bar ends the review, not the reviewer. The
+test code review is the exception: a second round only when its fixes were large (4.3).
+
+**Judging findings.** Each finding comes with a scenario: what someone does, and what goes
+wrong. Judge it as the reviewer wrote it, against what happens without it: the
 case it names crashes loudly (strict code). Accept it only when that is not acceptable:
 the scenario happens in ordinary use of the feature (most users meet it, or one user meets
 it often), or the failure is silent or destructive (data lost, a file overwritten, a wrong
@@ -84,9 +90,7 @@ unusual situation is no reason to accept; nor is a member of a kind the list alr
 branches on. Behaviour the work does not change (another command, code that already works)
 is out of scope: reject it, and list it to the user as out of scope, not as a question. Do
 not look for another use where a flaw would matter. Reject the others too, with a one-line
-reason for the report. A spec gap goes to the user. After the first pair, one
-fresh reviewer per round, while a round brings accepted findings: a fresh reviewer always
-finds something, so your bar ends the review, not the reviewer.
+reason for the report. A spec gap goes to the user.
 
 ## 1. Take over git
 
@@ -133,11 +137,21 @@ unfinished lists: the `*.test.md` files with a batch not marked `(done)`, or no 
 One: confirm it with the user. Several: ask which. None: ask for the spec.
 
 **Gaps first.** Read the spec, the list when there is one, the code the spec builds on and
-its existing tests, and the project's skills for the kind of code it adds (`test-list.md`,
-section 2). Look for the questions the spec leaves open that the tests depend on: an
-outcome it does not state, a value it does not choose, a failure with no behaviour, two
-rules that disagree. Ask them now, all of them: the rest of the run goes on without the
-user, and a gap found here is one that does not stop it later.
+its existing tests. When the project has skills or written conventions for the kind of code
+the spec adds (an HTTP client, a database layer, the layout of its modules), load them:
+they decide where each piece of logic lives, and so under which action a leaf goes (the
+adapter that parses a payload, or the feature that uses it). Note their names: the test
+writer and the implementer get them too.
+
+Look for the questions the spec leaves open that the tests depend on: an outcome it does
+not state, a value it does not choose, a failure with no behaviour, two rules that
+disagree. Ask them now, all of them: a gap found here is one that does not stop the
+batches later.
+
+**The list only.** When the user asks for the list only, skip the batches: write the list
+(`test-list.md`) without batch headings, give its summary, and stop. A later `/stir:stir`
+finds it and chooses the batches; the spec and the list stay uncommitted until stir
+commits them with the tests of the first batch.
 
 ## 3. Batches
 
@@ -169,8 +183,7 @@ those. An Updated or Deleted entry goes in the batch whose change makes it neces
 ### Choosing the batches
 
 When there is no list, or a list without `## Batch: <name>` headings, choose the batches
-from the spec, before writing the list, and from the list when it exists. Not when the user
-asked for the list only: a later run chooses them.
+from the spec, before writing the list, and from the list when it exists:
 
 - One batch, unless it would be too large to review at once: more than about 80 tests
   (the leaves of the list; without a list, estimate them from the spec). A topic alone is
@@ -180,7 +193,7 @@ asked for the list only: a later run chooses them.
   actions it touches. When you split, make as few batches as the size allows.
 - A batch holds whole parts of the spec: a module, the whole suite of an entry point, a
   family of rules. A cut falls between two parts, never through one. A batch may span
-  several `describe` blocks, or cover lines with none.
+  several `describe` blocks, or cover leaves with none.
 - Order them by risk: the batch that touches the unknown dependencies or the hardest
   integration comes first, so a change of direction shows after one batch.
 - The names are short, in kebab-case once turned into the `<batch>` of `stirctl`.
@@ -191,16 +204,14 @@ them). The user decides: split it, or go on with more batches.
 
 ### Asking the user
 
-- One sensible cut, a single batch: nothing to ask, go on.
-- One sensible cut, several batches: show them (in order, what each covers in one line,
-  the tests in each, estimated or counted) and ask whether to build them all now, or to
-  stop after each batch.
-- Several sensible cuts: ask which, each cut an option (a single batch says it starts
-  now). When the user picks several batches, ask then whether to build them all now, or to
-  stop after each batch.
-- The list has headings (the user wrote them, or an earlier run): the cut is decided. With
-  more than one batch left to build, ask whether to build them all now, or to stop after
-  each batch.
+Two questions, in this order, each only when it applies:
+
+1. The cut, when several are sensible: ask which, each cut an option, in one line per
+   batch (in order, what it covers, its tests, estimated or counted). A single batch says
+   it starts now. One sensible cut, or headings already in the list: the cut is decided.
+2. The run mode, when more than one batch is left to build: build them all now, or stop
+   after each batch. Show the batches in the question when the user did not pick them in
+   the first one.
 
 The batches marked `(done)` are built. Do the others, in order, unless the user asked for
 some only.
@@ -208,17 +219,15 @@ some only.
 ### The test list
 
 When there is no list, write it now, with the batches agreed: read `test-list.md` and
-follow it. When the user asked for the list only, stop there: a later `/stir:stir` finds
-it, and the spec and the list stay uncommitted until stir commits them with the tests of
-the first batch.
+follow it.
 
 Before the first batch, tell the user in a message, and go on: the path of the list, its
-summary when you wrote it in this run (`test-list.md`, section 5), and the batches to
+summary when you wrote it in this run (`test-list.md`, section 4), and the batches to
 build, in order, each with what it covers in one line and its number of tests.
 
 The list stays editable while the batches run: a change of behaviour goes to the user, a
 rewording does not. Any change to the list, like any change to the tests, is followed by
-`stirctl baseline <batch>` before an implementer works again (step 4.2).
+`stirctl baseline <batch>` before an implementer works again (section 4.2).
 
 ## 4. Each batch
 
@@ -230,25 +239,25 @@ Start a `stir:test-writer` subagent (Agent tool) with:
 - **the section of the batch, copied from the list**, in full: it is the contract of the
   test writer and of the test code reviewer, and neither can change it;
 - the names of the project's skills for the kind of code the batch adds, to load
-  (`test-list.md`, section 2). Decisions reach it through the spec, changes to existing
-  tests through the batch's `Updated` and `Deleted` sections: not through your brief;
+  (section 2);
 - what the batches before built, when it matters: the entry points and modules that exist
   now.
 
-Not your opinion on how to write the tests, unless the spec asks for it.
+Decisions reach it through the spec, changes to existing tests through the batch's
+`Updated` and `Deleted` sections: not through your brief. Nor your opinion on how to write
+the tests, unless the spec asks for it.
 
 For the next batches, resume the same test writer (SendMessage) with the section of the new
 batch: it knows the codebase, the test helpers and the fixtures already, which a fresh one
 spends minutes finding again. Start a fresh one, with a summary of what exists, when its
-context is long. The test code reviewer is always fresh: its value is a read that is not
-anchored on how the tests were written.
+context is long.
 
-It hands back one of:
+The test writer hands back one of:
 
 - `FINISHED`: a gate ran the test writer checks (formatter, linter, compiler or type
-  checker) before it let the report through. Read the report: the lines tested in another
+  checker) before it let the report through. Read the report: the leaves tested in another
   form than written, the notes. Look at the tests.
-- `BLOCKED`: judge. A line is wrong or untestable as written: fix the list (a change of
+- `BLOCKED`: judge. A leaf is wrong or untestable as written: fix the list (a change of
   behaviour goes to the user), then resume the test writer (SendMessage) with the change.
   The spec has a gap: ask the user.
 - No report: resume it once with SendMessage, or treat it as stuck and tell the user.
@@ -259,13 +268,13 @@ It hands back one of:
 stirctl baseline <batch> --protect <path of the list> [--branch <name>]
 ```
 
-`--branch` on the first batch only, when you create the branch (step 1). `--protect` adds
+`--branch` on the first batch only, when you create the branch (section 1). `--protect` adds
 the list to the protected paths of the batch: it is committed with the tests, and the gate
 refuses an implementer that changes it. A list outside the repository, or one git ignores,
 is not protected: `baseline` says so and goes on.
 
 The first `stirctl baseline` of a batch commits every uncommitted change of the working tree
-with the tests: since step 1, that is only the work of the batch. It first runs the test
+with the tests: since section 1, that is only the work of the batch. It first runs the test
 writer checks of the configuration: when one fails, it prints `FAILED` with the output and
 changes nothing: fix the tests (or resume the test writer), and run it again. Then it
 commits, records the baseline and lists the tests. **Keep the baseline SHA it prints**: you
@@ -274,17 +283,19 @@ ranges the reviewers get.
 
 **After any change to the tests or the list, run `stirctl baseline <batch>` again before the
 implementer works on them, started fresh or resumed with SendMessage.** It commits the
-tests and records a new baseline. Without it, the gate compares the implementer's work with
-the old baseline and refuses it for your changes, telling it to restore the tests: it
-undoes your fix. A hook refuses to start an implementer when no batch is in progress or the
-protected files differ from the baseline; it cannot see a SendMessage, so the rule is yours
-to keep there.
+tests and records a new baseline: keep its SHA. Without it, the gate compares the
+implementer's work with the old baseline and refuses it for your changes, telling it to
+restore the tests: it undoes your fix. A hook refuses to start an implementer when no batch
+is in progress or the protected files differ from the baseline; it cannot see a
+SendMessage, so the rule is yours to keep there.
 
 ### 4.3 Test code review
 
 Start two fresh `stir:test-code-reviewer` subagents at once, each with the path of the
 spec, the section of the batch copied from the list, and the range of the tests:
-`<base>..<baseline>`, as `stirctl baseline` printed it. Not the test writer's report.
+`<base>..<baseline>`, as `stirctl baseline` printed it. Not the test writer's report. The
+test code reviewers are always fresh: their value is a read that is not anchored on how
+the tests were written.
 
 Judge the findings (see "Judging findings"): accepted, rejected, or a spec gap for the
 user. Then:
@@ -293,22 +304,21 @@ user. Then:
 - larger ones: resume the test writer (SendMessage) with the accepted findings, in your own
   words. Its `FINISHED` goes through the gate again.
 
-Then `stirctl baseline <batch>` again (a new baseline, keep the new SHA). Run another round
-with a fresh reviewer when the fixes were large; otherwise go on.
+Then `stirctl baseline <batch>` again. Run a second round with one fresh reviewer when the
+fixes were large; otherwise go on.
 
 ### 4.4 The implementer
 
-Write the intent of the batch: the part of the spec it covers, as the spec tells it: what
-the feature is for, who uses it and when, its concepts and their names. As long as it needs
-to be. Nothing on how to build the code, unless the spec requires it: the design is the
-implementer's, within the project's conventions. It adds no requirement: what the code must
-do reaches the implementer as tests.
+Start the `stir:implementer` subagent with: the intent of the batch, the test files of the
+batch, the command that runs them, and the names of the project's skills for the kind of
+code it writes, to load. Not the spec, not the list, not how to write the code: the tests
+say what it must do, and the design is the implementer's, within the project's
+conventions.
 
-Start the `stir:implementer` subagent with: the intent, the test files of the batch, the
-command that runs them, the path of the list as a protected file, and the names of the
-project's skills for the kind of code it writes, to load. Not the spec, not the list's
-content, not how to write the code: the tests say what it must do, and the code is the
-implementer's to design, within the project's conventions.
+The intent is the part of the spec the batch covers, as the spec tells it: what the feature
+is for, who uses it and when, its concepts and their names, as long as it needs to be. It
+adds no requirement, and says nothing on how to build the code unless the spec requires
+it.
 
 It hands back one of:
 
@@ -319,33 +329,32 @@ It hands back one of:
   test can reach, and no file left the coverage report to dodge the check. Code that is
   not needed: send the implementer back to remove it. A behaviour the code gets wrong is a
   test that is missing: write it (or have the test writer write it), run `stirctl baseline
-  <batch>` again (a new baseline, keep the new SHA), and send the implementer back to make
-  it green.
-- `BLOCKED`: it says some tests conflict with each other. Judge it against the spec. The gate lets a `BLOCKED` through only with the tests as the baseline left them, so
-  what you change in them next is yours. The tests are right and can pass: send the
-  implementer back with the explanation (how they fit together, not how to write the
-  code). A test is wrong: fix it, run `stirctl baseline <batch>` again (a new baseline, keep
-  the new SHA), and send the implementer back. Its work so far stays uncommitted: the next
-  `commit-round` commits it. The spec has a gap: ask the user.
-- No report: resume it once with SendMessage, or treat it as stuck and tell the user.
+  <batch>` again, and send the implementer back to make it green.
+- `BLOCKED`: it says some tests conflict with each other. Judge it against the spec. The
+  gate lets a `BLOCKED` through only with the tests as the baseline left them, so what you
+  change in them next is yours. The tests are right and can pass: send the implementer
+  back with the explanation (how they fit together, not how to write the code). A test is
+  wrong: fix it, run `stirctl baseline <batch>` again, and send the implementer back. Its
+  work so far stays uncommitted: the next `commit-round` commits it. The spec has a gap:
+  ask the user.
+- No report: as for the test writer (4.1).
 
 Then commit the round: `stirctl commit-round "feat(<batch>): implement"`.
 
 ### 4.5 Impl code review
 
-At least !`${CLAUDE_PLUGIN_ROOT}/bin/stirctl config minReviewRounds` rounds, at most
-!`${CLAUDE_PLUGIN_ROOT}/bin/stirctl config maxReviewRounds`, the first pair counting as
-one. Each round:
+Rounds as in "Review rounds": at least
+!`${CLAUDE_PLUGIN_ROOT}/bin/stirctl config minReviewRounds`, at most
+!`${CLAUDE_PLUGIN_ROOT}/bin/stirctl config maxReviewRounds`. Each round:
 
-1. Start fresh `stir:impl-code-reviewer` subagents, two at once for the first round, one
-   for the next, with the path of the spec, the section of the batch, and the range of the
-   batch: `<base>..HEAD`, tests included. Not the implementer's report.
+1. Start the fresh `stir:impl-code-reviewer` subagents of the round, each with the path of
+   the spec, the section of the batch, and the range of the batch: `<base>..HEAD`, tests
+   included. Not the implementer's report.
 2. Judge the findings (see "Judging findings"): accepted, rejected, or a spec gap for the
    user.
 3. Every accepted finding on behaviour (a bug, a departure from the spec) becomes a test:
    add or tighten it, yourself or through the test writer, then run `stirctl baseline
-   <batch>` again (a new baseline, keep the new SHA). Behaviour never reaches the
-   implementer as an instruction: a failing test is how it learns of it.
+   <batch>` again.
 4. Resume the implementer (SendMessage), or start a fresh one with a summary when its
    context is long, with the tests you changed to make green, and the accepted findings on
    the code (lenient code, design, code no test needs) in your own words. Its
@@ -371,5 +380,5 @@ report the batch (section 5) and end your turn: the next one starts when they sa
 ## 5. Report
 
 Report to the user, per batch: what was built, the review rounds and what each changed,
-the findings you rejected and why, the excuses added, and any spec gap you met. Then the
-batches left, if any.
+the findings you rejected and why, the findings out of scope, the excuses added, and any
+spec gap you met. Then the batches left, if any.

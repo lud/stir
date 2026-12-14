@@ -280,7 +280,7 @@ A user who wants it on or off for themselves only, the team choosing otherwise, 
 ## 7. Review rounds and test lists
 
 `minReviewRounds` (1 by default) and `maxReviewRounds` (5 by default): the rounds of the
-code review, the first being two reviewers at once. `maxListReviewRounds` (3 by default):
+review of the production code, the first being two reviewers at once. `maxListReviewRounds` (3 by default):
 the cap of the test list review. `testListDir` (`context/stir` by default): the directory
 of the test lists, and of the specs stir writes when the spec is not a file. Set it to the
 directory of the specs to have each list beside its spec. Keep the defaults unless the user

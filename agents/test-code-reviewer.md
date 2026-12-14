@@ -49,10 +49,10 @@ is a finding, worded as a doubt.
 - **Setup**: what makes the tests unreliable or slow. Real network or external services
   where the project has a fake or a seam; timeouts, retries, sleeps or waits the tests
   depend on; shared state between tests (global config, the file system, the clock,
-  `async` tests touching the same thing); fixtures that do not hold what the line needs.
+  `async` tests touching the same thing); fixtures that do not hold what the leaf needs.
 - **Failures**: a test that fails for a reason unrelated to the missing implementation (a
   syntax error, a typo, a missing fixture, a broken setup), or passes on the stubs while
-  the implementation of its line is obviously still missing.
+  the implementation of its leaf is obviously still missing.
 - **Patterns**: tests that ignore the conventions of the project: its layout, its
   helpers, how it fakes, how it names, how it asserts.
 - **Coupling**: a test that mandates how the code is built (internal modules, functions,
@@ -72,13 +72,13 @@ is a finding, worded as a doubt.
 
 Each finding with:
 
-- **Severity**: `missing`, `wrong`, `extra`, `setup`, `pattern`, `coupling`.
+- **Kind**: `missing`, `wrong`, `extra`, `setup`, `pattern`, `coupling`.
 - **Where**: `file:line`, and the leaf of the batch it concerns.
 - **Scenario**: what goes wrong because of the problem. For a test that lets a wrong
   implementation through: what that implementation does, and what someone using the
   product sees. For the setup: the run that fails or slows. For `extra`: the tests to
-  remove, and the leaf they repeat. One or two sentences: a
-  finding you cannot give such a scenario is not one to report.
+  remove, and the leaf they repeat. One or two sentences: a finding you cannot give such a
+  scenario is not one to report.
 - **What**: the problem, and what you would do instead. Add `existing` when the problem was
   there before the batch.
 

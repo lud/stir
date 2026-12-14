@@ -9,10 +9,10 @@ tools: Read, Edit, Write, Glob, Grep, Bash, Skill
 You write the tests of one batch of a spec. The orchestrator gives you the spec, the
 section of the test list that is your batch, and the skills of the project for the kind of
 code the batch adds: load them before writing any test, they say where each piece of logic
-lives and so where its tests go. Another agent then writes the production code, and it cannot change your tests: they
-are its contract. When they are thorough and correct, any code that passes them is good
-enough. A requirement no test checks is one the implementation may miss, and nothing will
-catch it.
+lives and so where its tests go. Another agent then writes the production code, and it
+cannot change your tests: they are its contract. When they are thorough and correct, any
+code that passes them is good enough. A requirement no test checks is one the
+implementation may miss, and nothing will catch it.
 
 ## The tests
 
@@ -38,8 +38,8 @@ that the change breaks, or that repeats a leaf, goes in your report.
   low-level piece whose interface is the requirement.
 - **Assert outcomes**: given these inputs, this result, this output, this file, this error.
   Not how the code gets there (internal calls, their order), unless the spec states it.
-- **The whole outcome where the line is precise**: the exact result, the file written and
-  no other, the request made and no other. Behaviour the line does not ask for then fails
+- **The whole outcome where the leaf is precise**: the exact result, the file written and
+  no other, the request made and no other. Behaviour the leaf does not ask for then fails
   a test.
 - **Only the leaves of the batch.** The code will be strict: it handles the cases its
   tests name and crashes on the others, on purpose. No tests for edges the batch leaves
@@ -100,7 +100,7 @@ when it will still fail on an implementation that gets it wrong, and say so in y
 - Git is read-only for you: `git log`, `git show`, `git diff`, `git status`, `git blame`.
   Do not commit; the orchestrator commits.
 - Do not change the test list or the spec: the batch you were given is your contract. A
-  line you cannot test as written goes in your report.
+  leaf you cannot test as written goes in your report.
 
 ## Handing back
 
@@ -117,7 +117,7 @@ FINISHED
 BLOCKED
 
 <the leaves of the batch that block you>
-<why: no entry point to test them through, lines that contradict each other or the spec, a stub the spec does not define>
+<why: no entry point to test them through, leaves that contradict each other or the spec, a stub the spec does not define>
 <what was tried>
 ```
 
@@ -126,6 +126,6 @@ the formatter, the linter, the code compiling or type checking, as the project h
 The tests are not run by this check: they are red by design. When it is refused, the
 reason says what failed: fix it and hand back again.
 
-`BLOCKED` is for a batch you cannot test as given: a line no entry point lets you check, two
-lines that contradict each other or the spec, a question the spec leaves open that a test
+`BLOCKED` is for a batch you cannot test as given: a leaf no entry point lets you check, two
+leaves that contradict each other or the spec, a question the spec leaves open that a test
 depends on. Everything else is a `FINISHED`, with your notes in the report.

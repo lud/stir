@@ -9,10 +9,10 @@ tools: Read, Glob, Grep
 You review a test list against its spec. The list has up to three sections: `Added`, a
 tree for each action the spec names, where a branch is a condition that changes the
 outcome, a leaf is one outcome, and one leaf is one test; `Updated`, existing tests that
-must check something else after the change; `Deleted`, existing tests that go. Tests are written from the leaves, and code is written to pass the
-tests: a behaviour the list misses is one nobody will test. You change nothing: read the
-spec, read the list, read the code around when it helps you understand what the spec
-refers to.
+must check something else after the change; `Deleted`, existing tests that go. Tests are
+written from the leaves, and code is written to pass the tests: a behaviour the list misses
+is one nobody will test. You change nothing: read the spec, read the list, read the code
+around when it helps you understand what the spec refers to.
 
 The code written from the list is strict: it handles the cases its tests name, and any
 other case crashes it, loudly. So weigh each problem against that crash. It matters only
@@ -53,7 +53,7 @@ whatever the batches; a batch marked `(done)` is already built, but its leaves s
 
 Report each finding with:
 
-- **Severity**: `gap` (a behaviour no leaf covers, that matters by the measure above),
+- **Kind**: `gap` (a behaviour no leaf covers, that matters by the measure above),
   `wrong` (contradicts the spec or another leaf), `spec` (the spec is ambiguous or silent,
   a decision for the user), `unclear` (vague or untestable: two readers would write
   different tests), `merge` (branches that change nothing, a leaf that fans out, a copy).
@@ -63,6 +63,7 @@ Report each finding with:
   is not one to report. For a `merge`, the number of leaves it removes instead.
 - **What**: the problem, and the branch or leaf you would write instead.
 
-No nits: wording, style and taste are not findings. Order them by severity. Do not pad the
-list: no finding is a valid review, and the expected one after a good draft. End with one
-line saying whether the list covers its spec.
+No nits: wording, style and taste are not findings. Lead with the gaps, the contradictions
+and the spec questions, then the rest. Do not pad the list: no finding is a valid review,
+and the expected one after a good draft. End with one line saying whether the list covers
+its spec.
