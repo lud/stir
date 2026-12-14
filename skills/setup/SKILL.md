@@ -148,7 +148,7 @@ In Elixir:
   dependencies, hex audit, sobelow, dialyzer and the tests. Propose `mix libdev.check
   --failures-only --skip test --skip hex_audit`:
   - `--failures-only` prints the end of the output of the failing checks and the
-    summary, and keeps the output of the passing ones out (libdev 0.6 or later).
+    summary, and keeps the output of the passing ones out.
   - The tests run in their own check, above.
   - `hex.audit` fails as soon as an advisory is published against a dependency, a
     failure the implementer cannot fix, often before a fixed version exists: it stays
@@ -159,8 +159,6 @@ In Elixir:
     for the reviewers, as in `"static checks: compiler warnings, credo, format, docs,
     unused deps, sobelow, dialyzer (the tests run in the coverage check, hex audit in
     CI)"`.
-  - A libdev without `--skip` (before 0.5) turns the checks off in `.libdev.exs`
-    (`checks: [test: false, hex_audit: false]`); offer to upgrade it instead.
 - The other tasks that run several of them: a `precommit` or `ci` alias in `mix.exs`, `mix
   check` (ex_check). The `precommit` alias of a new Phoenix project
   runs `mix format`, which rewrites the files, and the tests: propose its other steps,
