@@ -1,4 +1,4 @@
-import { git, gitOk, lines, repoRoot, sh } from "./git.ts";
+import { git, gitOk, lines, repoRoot, run, sh } from "./git.ts";
 import type { Check, CheckOutput, Config, Contract } from "./state.ts";
 import { StirError } from "./state.ts";
 
@@ -21,7 +21,7 @@ export function pathspecs(config: Config, protect: string[] = []): string[] {
 export function listTests(config: Config, cwd: string): string[] {
   if (!config.listTests) return [];
   const root = repoRoot(cwd) ?? cwd;
-  return [...new Set(lines(sh(config.listTests, root).stdout).map((line) => line.trim()))];
+  return [...new Set(lines(run("sh", ["-c", config.listTests], root).stdout).map((line) => line.trim()))];
 }
 
 export function protectedChanges(config: Config, contract: Contract, cwd: string): { changed: string; untracked: string } {

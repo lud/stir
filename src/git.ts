@@ -18,7 +18,7 @@ export function run(cmd: string, args: string[], cwd: string, env?: Record<strin
 }
 
 export function sh(command: string, cwd: string): RunResult {
-  const result = spawnSync("sh", ["-c", `${command} 2>&1`], {
+  const result = spawnSync("sh", ["-c", `exec 2>&1\n${command}`], {
     cwd,
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,

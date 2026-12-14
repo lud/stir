@@ -19,6 +19,13 @@ describe("baseline", () => {
     assert.match(result.stdout, new RegExp(`${base.slice(0, 12)}\\.\\.HEAD`));
   });
 
+  test("lists the tests from the stdout of listTests only", async () => {
+    const dir = project({ ...CONFIG, listTests: "cat names.txt; ls missing.txt" });
+    write(dir, { "test/a.test": "a\n", "names.txt": "first\n" });
+    await stirctl(dir, ["baseline", "demo", "--branch", "demo"]);
+    assert.deepEqual(readBatch(dir)?.tests, ["first"]);
+  });
+
   test("says the test list is not available without listTests", async () => {
     const dir = project({ protected: ["test/**"] });
     write(dir, { "test/a.test": "a\n" });

@@ -43,6 +43,13 @@ describe("user-check", () => {
     assert.deepEqual(runs(), ["first"]);
   });
 
+  test("prints the stderr of every command of a failing check, in order with its stdout", async () => {
+    const run = "echo out; echo early >&2 && echo late >&2 | cat; false # a comment";
+    const result = await stirctl(project({ ...CONFIG, userChecks: [{ name: "chain", run }] }), ["user-check"]);
+    assert.equal(result.code, 2);
+    assert.match(result.stderr, /\(`echo out; .*`, exit code 1\):\nout\nearly\nlate\n$/);
+  });
+
   test("does not run again on files unchanged since the checks passed", async () => {
     const { log, runs } = counted();
     const dir = project(userConfig(log));

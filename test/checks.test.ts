@@ -40,6 +40,11 @@ describe("saved check results", () => {
     assert.match(outputs?.[1].output ?? "", /\n30$/);
   });
 
+  test("saves the stderr of every command of a check", async () => {
+    const dir = await started({ ...CONFIG, testWriterChecks: [{ name: "chain", run: "echo early >&2 && echo late" }] });
+    assert.equal(readChecks(dir, "test-writer")?.outputs[0].output, "early\nlate");
+  });
+
   test("a failing verify saves nothing", async () => {
     const dir = await started(CHECKED);
     assert.equal((await stirctl(dir, ["verify"])).code, 1);
