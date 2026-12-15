@@ -5,11 +5,11 @@ import { readBatch } from "../src/state.ts";
 import { branch, CONFIG, exists, head, project, repo, started, stirctl, tempDir, write } from "./helpers.ts";
 
 describe("baseline", () => {
-  test("commits the tests on stir/<item> and records the baseline", async () => {
+  test("commits the tests on the branch it names and records the baseline", async () => {
     const dir = project();
     const base = head(dir);
     write(dir, { "test/a.test": "a\n", "names.txt": "first\nsecond\nfirst\n" });
-    const result = await stirctl(dir, ["baseline", "demo", "--branch", "demo"]);
+    const result = await stirctl(dir, ["baseline", "demo", "--branch", "stir/demo"]);
     assert.equal(result.code, 0, result.stderr);
     assert.equal(branch(dir), "stir/demo");
     assert.equal(git(["log", "-1", "--format=%s"], dir).trim(), "test(demo): add the tests");
@@ -22,14 +22,14 @@ describe("baseline", () => {
   test("lists the tests from the stdout of listTests only", async () => {
     const dir = project({ ...CONFIG, listTests: "cat names.txt; ls missing.txt" });
     write(dir, { "test/a.test": "a\n", "names.txt": "first\n" });
-    await stirctl(dir, ["baseline", "demo", "--branch", "demo"]);
+    await stirctl(dir, ["baseline", "demo", "--branch", "stir/demo"]);
     assert.deepEqual(readBatch(dir)?.tests, ["first"]);
   });
 
   test("says the test list is not available without listTests", async () => {
     const dir = project({ protected: ["test/**"] });
     write(dir, { "test/a.test": "a\n" });
-    const result = await stirctl(dir, ["baseline", "demo", "--branch", "demo"]);
+    const result = await stirctl(dir, ["baseline", "demo", "--branch", "stir/demo"]);
     assert.match(result.stdout, /tests listed: not available/);
     assert.deepEqual(readBatch(dir)?.tests, []);
   });
@@ -37,7 +37,7 @@ describe("baseline", () => {
   test("leaves stir.local.json out of the commit", async () => {
     const dir = project();
     write(dir, { "test/a.test": "a\n", ".claude/stir.local.json": JSON.stringify(CONFIG) });
-    await stirctl(dir, ["baseline", "demo", "--branch", "demo"]);
+    await stirctl(dir, ["baseline", "demo", "--branch", "stir/demo"]);
     assert.equal(git(["status", "--porcelain"], dir).trim(), "?? .claude/stir.local.json");
   });
 
@@ -45,7 +45,7 @@ describe("baseline", () => {
     const dir = await started();
     const before = readBatch(dir)!;
     write(dir, { "test/b.test": "b\n", "src/code.txt": "code\n", "names.txt": "first\nsecond\nthird\n" });
-    const result = await stirctl(dir, ["baseline", "demo", "--branch", "demo"]);
+    const result = await stirctl(dir, ["baseline", "demo", "--branch", "stir/demo"]);
     assert.equal(result.code, 0, result.stderr);
     assert.equal(git(["log", "-1", "--format=%s"], dir).trim(), "test(demo): update the tests");
     assert.equal(git(["show", "--name-only", "--format=", "HEAD"], dir).trim(), "test/b.test");
@@ -56,7 +56,7 @@ describe("baseline", () => {
     const dir = await started();
     const before = readBatch(dir);
     write(dir, { "src/code.txt": "code\n" });
-    assert.equal((await stirctl(dir, ["baseline", "demo", "--branch", "demo"])).code, 0);
+    assert.equal((await stirctl(dir, ["baseline", "demo", "--branch", "stir/demo"])).code, 0);
     assert.deepEqual(readBatch(dir), before);
   });
 
@@ -78,14 +78,14 @@ describe("baseline", () => {
     const dir = tempDir();
     git(["init", "-q", "-b", "main"], dir);
     write(dir, { ".claude/stir.json": JSON.stringify(CONFIG) });
-    const result = await stirctl(dir, ["baseline", "demo", "--branch", "demo"]);
+    const result = await stirctl(dir, ["baseline", "demo", "--branch", "stir/demo"]);
     assert.equal(result.stderr, "stirctl: the repository has no commit yet\n");
   });
 
   test("refuses to resume from another branch", async () => {
     const dir = await started();
     git(["switch", "-q", "main"], dir);
-    for (const argv of [["baseline", "demo"], ["baseline", "demo", "--branch", "demo"]]) {
+    for (const argv of [["baseline", "demo"], ["baseline", "demo", "--branch", "stir/demo"]]) {
       const result = await stirctl(dir, argv);
       assert.equal(result.stderr, 'stirctl: batch "demo" is in progress on stir/demo: switch back to it first\n');
     }
@@ -94,7 +94,7 @@ describe("baseline", () => {
   test("refuses to start with nothing to commit, before creating the branch", async () => {
     const dir = project();
     write(dir, { ".claude/stir.local.json": JSON.stringify(CONFIG) });
-    const result = await stirctl(dir, ["baseline", "demo", "--branch", "demo"]);
+    const result = await stirctl(dir, ["baseline", "demo", "--branch", "stir/demo"]);
     assert.equal(result.stderr, "stirctl: nothing to commit: write the tests first\n");
     assert.equal(branch(dir), "main");
     assert.equal(git(["branch", "--list", "stir/*"], dir), "");
@@ -112,7 +112,7 @@ describe("baseline", () => {
     test("runs them, then commits and records the baseline", async () => {
       const dir = project({ ...CONFIG, testWriterChecks: [{ name: "lint", run: "echo linted > linted.txt" }] });
       write(dir, { "test/a.test": "a\n", "names.txt": "first\n" });
-      const result = await stirctl(dir, ["baseline", "demo", "--branch", "demo"]);
+      const result = await stirctl(dir, ["baseline", "demo", "--branch", "stir/demo"]);
       assert.equal(result.code, 0, result.stdout);
       assert.equal(git(["show", "HEAD:linted.txt"], dir), "linted\n");
       assert.equal(readBatch(dir)?.baseline, head(dir));
@@ -122,7 +122,7 @@ describe("baseline", () => {
       const dir = project(LINT);
       const base = head(dir);
       write(dir, { "test/a.test": "bad\n", "names.txt": "first\n" });
-      const result = await stirctl(dir, ["baseline", "demo", "--branch", "demo"]);
+      const result = await stirctl(dir, ["baseline", "demo", "--branch", "stir/demo"]);
       assert.deepEqual(result, {
         code: 1,
         stdout:
@@ -137,7 +137,7 @@ describe("baseline", () => {
       assert.equal(exists(dir, "ran.txt"), false);
 
       write(dir, { "test/a.test": "good\n" });
-      assert.equal((await stirctl(dir, ["baseline", "demo", "--branch", "demo"])).code, 0);
+      assert.equal((await stirctl(dir, ["baseline", "demo", "--branch", "stir/demo"])).code, 0);
       assert.equal(branch(dir), "stir/demo");
       assert.equal(readBatch(dir)?.base, base);
     });
@@ -146,7 +146,7 @@ describe("baseline", () => {
       const dir = await started(LINT);
       const before = readBatch(dir);
       write(dir, { "test/a.test": "bad\n" });
-      const result = await stirctl(dir, ["baseline", "demo", "--branch", "demo"]);
+      const result = await stirctl(dir, ["baseline", "demo", "--branch", "stir/demo"]);
       assert.equal(result.code, 1);
       assert.match(result.stdout, /^FAILED\n\nThe check "lint" failed/);
       assert.deepEqual(readBatch(dir), before);
@@ -337,7 +337,7 @@ describe("batches", () => {
     const dir = project();
     git(["branch", "stir/feature"], dir);
     write(dir, { "test/a.test": "a\n", "names.txt": "first\n" });
-    assert.equal((await stirctl(dir, ["baseline", "demo", "--branch", "feature"])).code, 0);
+    assert.equal((await stirctl(dir, ["baseline", "demo", "--branch", "stir/feature"])).code, 0);
     assert.equal(branch(dir), "stir/feature");
     assert.equal(git(["log", "-1", "--format=%s"], dir).trim(), "test(demo): add the tests");
     assert.equal(git(["rev-parse", "main"], dir).trim(), head(dir, "HEAD~1"));
@@ -346,15 +346,15 @@ describe("batches", () => {
   test("baseline takes any branch name git takes", async () => {
     const dir = project();
     write(dir, { "test/a.test": "a\n" });
-    assert.equal((await stirctl(dir, ["baseline", "demo", "--branch", "004.spec.Foo/ENG-12_bar"])).code, 0);
-    assert.equal(branch(dir), "stir/004.spec.Foo/ENG-12_bar");
+    assert.equal((await stirctl(dir, ["baseline", "demo", "--branch", "lud/004.spec.Foo/ENG-12_bar"])).code, 0);
+    assert.equal(branch(dir), "lud/004.spec.Foo/ENG-12_bar");
   });
 
   test("baseline refuses a branch name git refuses, before committing", async () => {
     const dir = project();
     write(dir, { "test/a.test": "a\n" });
     const result = await stirctl(dir, ["baseline", "demo", "--branch", "a..b"]);
-    assert.equal(result.stderr, "stirctl: --branch: stir/a..b is not a valid branch name for git\n");
+    assert.equal(result.stderr, "stirctl: --branch: a..b is not a valid branch name for git\n");
     assert.equal(branch(dir), "main");
     assert.equal(git(["status", "--porcelain", "--untracked-files=all"], dir).trim(), "?? test/a.test");
   });

@@ -651,6 +651,10 @@ tests are still in the copy's history (`a69286a`).
 
 ## Decisions
 
+- **`--branch` takes the whole branch name** (2026-12-15), from run 8, where `stirctl`
+  prefixed `stir/` to a name that had it already. Nothing in `stirctl` depends on the
+  prefix: it is a preference. The branch follows the naming rules of the user or the
+  project; `stir/<name>` is the default when there are none.
 - **Elixir: warnings as errors by default**, recommended by `/stir:setup` whatever the
   project does in its CI (the user's decision): `mix compile --warnings-as-errors` among
   the implementer checks, and for the test writer (2026-12-07, from the setup of another
@@ -706,9 +710,6 @@ tests are still in the copy's history (`a69286a`).
 
 ## Next
 
-- **`--branch` given with its `stir/` prefix** (run 8): `stirctl baseline` makes
-  `stir/stir/<name>`. Either `stirctl` takes a name that already starts with `stir/` as the
-  branch, or the skill says the option takes the name without the prefix.
 - **Repeat run 7** (jsv error levels) from a fresh copy, with `~/src/jsv` out of reach for
   the run: run 7's list was written after reading the original commit's tests. The open
   question it answers: are the tests in proportion on a large refactor (run 7 wrote six

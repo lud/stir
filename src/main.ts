@@ -15,8 +15,8 @@ const USAGE = `Usage: stirctl <command>
 
   baseline <batch> [--branch <name>] [--protect <path>]...
                                Run the test writer checks, commit the tests of the batch, record
-                               the baseline. On the branch stir/<name>, created when missing, or
-                               on the current branch. --protect adds a path to the protected paths
+                               the baseline. On the branch <name>, created when missing, or on
+                               the current branch. --protect adds a path to the protected paths
                                of the batch, unless it is outside the repository or git ignores it.
   verify [--baseline <sha>]    Check protected paths, test list and the implementer checks
   commit-round <message>       Commit the current changes
@@ -72,11 +72,10 @@ function targetBranch(current: string, name: string | undefined, root: string): 
     if (current === "") throw new StirError("HEAD is detached: switch to a branch, or give --branch <name>");
     return current;
   }
-  const branch = `stir/${name}`;
-  if (!gitOk(["check-ref-format", "--branch", branch], root)) {
-    throw new StirError(`--branch: ${branch} is not a valid branch name for git`);
+  if (!gitOk(["check-ref-format", "--branch", name], root)) {
+    throw new StirError(`--branch: ${name} is not a valid branch name for git`);
   }
-  return branch;
+  return name;
 }
 
 function commitBaseline(io: Io, { positionals, values }: Args): number {

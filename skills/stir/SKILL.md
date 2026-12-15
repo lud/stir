@@ -103,16 +103,17 @@ it shows changes, list them to the user and ask whether they go into the work, o
 the user commits or stashes them first. The spec and the test list stir works on are part
 of the work, written in this session or in an earlier one: no need to ask about them.
 
-Then check the branch. All the batches of a feature go on one branch, `stir/<name>`, and
-several sessions often run on it, one after the other:
+Then check the branch. All the batches of a feature go on one branch, and several sessions
+often run on it, one after the other. Its name follows the rules of the user or the project
+on branch names, when they have some (in their instructions, a contributing guide). Without
+rules, it is `stir/<name>`, where `<name>` is the name of the spec's file without its
+extension, or the branch name its tracker gives the issue, or the feature in kebab-case.
 
-- a `stir/` branch whose scope is the feature you implement, or a broader one: stay on it;
-- the default branch (`main`, `master`): you will create one with `--branch <name>` on the
-  first `stirctl baseline`. `<name>` is the name of the spec's file without its extension,
-  or the branch name its tracker gives the issue, or the feature in kebab-case: any name
-  git accepts;
-- any other branch, or a `stir/` branch for something else: ask the user. They may say to
-  go on anyway: then stay on it.
+- a branch whose scope is the feature you implement, or a broader one: stay on it;
+- the default branch (`main`, `master`): you will create the branch with `--branch
+  <branch>` on the first `stirctl baseline`, `<branch>` being its whole name, any prefix
+  included: `stirctl` adds none;
+- any other branch: ask the user. They may say to go on anyway: then stay on it.
 
 ## 2. The spec and the test list
 
@@ -274,7 +275,7 @@ The test writer hands back one of:
 ### 4.2 Commit the tests
 
 ```
-stirctl baseline <batch> --protect <path of the list> [--branch <name>]
+stirctl baseline <batch> --protect <path of the list> [--branch <branch>]
 ```
 
 `--branch` on the first batch only, when you create the branch (section 1). `--protect` adds
