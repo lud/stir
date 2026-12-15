@@ -32,7 +32,7 @@ const CONTRACTS: Record<Role, string> = {
 
 FINISHED
 
-<what was done, the excuses added with their reasons>
+<what was done, the code no test can reach and why it must exist, the excuses added>
 
 or
 

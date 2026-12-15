@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Set up the stir flow in the current project with the user. Checks the prerequisites (git, Node, the excuse skill), then writes `.claude/stir.json`, the stir configuration: the protected test paths, the command listing the tests, the checks the test writer's tests must pass, the checks the implementer's work must pass, the checks run when Claude ends a turn outside a batch, the review rounds. Use when the user asks to set up or configure stir, or when stir says it is not set up.
+description: Set up the stir flow in the current project with the user. Checks the prerequisites (git, Node), offers `excuse` (strongly recommended), then writes `.claude/stir.json`, the stir configuration: the protected test paths, the command listing the tests, the checks the test writer's tests must pass, the checks the implementer's work must pass, the checks run when Claude ends a turn outside a batch, the review rounds. Use when the user asks to set up or configure stir, or when stir says it is not set up.
 allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/stirctl:*)
 ---
 
@@ -32,18 +32,22 @@ The configuration now:
 
 - A git repository with at least one commit: `stirctl baseline` branches from it.
 - Node 22.18 or later on the `PATH` (`node --version`): `stirctl` runs on it.
-- `excuse`, the skill and the binary. The usual check of stir is `excuse check
-  --run-coverage`: the tests are green and every uncovered line is excused.
-  - The `excuse` skill, when it is not among your skills: tell the user to install it with
-    `npx skills add lud/excuse-cli`.
-  - The `excuse` binary on the `PATH` (`excuse --version`). When the command is not found,
-    load the `excuse` skill and install the binary as its `install.md` says, once the user
-    agrees. Run `excuse --version` again to confirm.
 
-  stir can do without `excuse`, with a check that only runs the tests. When the project has
-  no `test-excuses.txt`, ask whether to set up `excuse` now (recommended) or check the tests
-  only, and name the coverage tool the setup would add. Setting it up needs both the skill
-  and the binary.
+`excuse` is optional and strongly recommended: it is the guarantee that the implementer
+adds no untested code without a real reason. Its check, `excuse check --run-coverage`,
+passes when the tests are green and every uncovered line is listed in `test-excuses.txt`
+with a reason, and the orchestrator and the reviewers judge each reason. Without it, the
+check only runs the tests, and untested code gets through unless a code reviewer spots it.
+
+When the project has no `test-excuses.txt`, ask whether to set up `excuse` now (strongly
+recommended, for the guarantee above) or check the tests only, and name the coverage tool
+the setup would add. Setting it up needs both:
+
+- The `excuse` skill, when it is not among your skills: tell the user to install it with
+  `npx skills add lud/excuse-cli`.
+- The `excuse` binary on the `PATH` (`excuse --version`). When the command is not found,
+  load the `excuse` skill and install the binary as its `install.md` says, once the user
+  agrees. Run `excuse --version` again to confirm.
 
 ## 2. Protected paths
 
