@@ -123,9 +123,9 @@ What the changes below must keep true, and the yardstick for what the tests owe:
 
 ## Running it
 
-1. `just install` in this repository: the plugin is installed globally and the sessions
-   load it from the plugin cache. Never run it while a live run is going: it replaces the
-   directory the running session's hooks call.
+1. `just install` in this repository: the plugin is installed globally, from a `directory`
+   marketplace, and the sessions load its skills, agents and `stirctl` from this checkout
+   (run 8). Never run it, nor edit the checkout, while a live run is going.
 2. In `~/src/aoc`, create the branch from `ca93f2c`: `git switch -c stir/fetch-puzzle ca93f2c`.
 3. Drive Claude Code with herdr (the `herdr` skill), from this session:
    - `herdr workspace create --cwd /home/lud/src/aoc --label stir-aoc --no-focus`, then
@@ -460,6 +460,65 @@ parallel). Config of the second test bed, with `mix libdev.check`. Orchestrator 
   correct, the original the simpler and proportionate, at about 1.5 times the code and 3
   times the tests.
 
+## Run 8 (2026-12-15, mutex remove metadata, `~/src/_tmp/mutex-meta`, a short check)
+
+Plugin at `cad1390`: spec gaps and batches asked at the start then the run goes on its own,
+stops only for decisions (AskUserQuestion), decisions written into the spec, the test list
+guide moved into the stir skill (`test-list.md`), user checks, `libdev.check --tool-output
+failures`. A short run after those changes, on the third test bed. Orchestrator session
+`d657b941-9611-4213-9918-09be50e49980`.
+
+- **The copy rebuilt**: run 6's copy was removed. The snapshot of `68330ad`, then a commit
+  with libdev, excoveralls, `coveralls.json`, `plt_add_apps: [:ex_unit]`, every dep
+  unlocked and the four baseline fixes of the third test bed; this time the stir config
+  from `/stir:setup` (`a2c2665`).
+- **Setup: 4 min**, one form of four questions, each answered with the recommended or run
+  6's option: `excuse` with the 7 uncovered lines excused as a baseline; `mix compile
+  --warnings-as-errors` and `mix libdev.check --tool-output failures --skip test --skip
+  hex_audit --skip docs_check` (libdev 0.7.0, no `.libdev.exs` needed); user checks on, the
+  same as the implementer's; `test/**` protected, test writer checks compile and load with
+  warnings as errors, format, credo. It found the docs_check failure (`Mutex.LockError`
+  without `@moduledoc`) and the 122 s cold dialyzer. It did not ask where the config and the
+  lists go: `.claude/stir.json` committed, lists in `context/stir`.
+- **8.6 min in all** (23:57:16 to 00:05:54 UTC; run 6: 7 min). One stop for the user, at
+  the start: the leftover `:meta` option, ignored (the same question and answer as run 6).
+  Then no stop until the end. One commit (`22791be`), 35 tests green, every check green,
+  no excuse added (the 5 baseline ones moved).
+
+| Step | Span | Minutes |
+| --- | --- | --- |
+| Spec question, reads, draft list | 23:57–23:58 | 0.8 |
+| List review: a pair (0.6, 0.8), one more round (0.7) | 23:58–23:59 | 1.7 |
+| Test writer | 23:59–00:00 | 0.8 |
+| Test review (pair): no finding | 00:01–00:01 | 0.6 |
+| Implementer, then the orchestrator's `await/2` test | 00:01–00:03 | 1.9 |
+| Code review round 1 (pair), fixes | 00:03–00:05 | 1.2 |
+| Round 2: nothing, finish | 00:05–00:05 | 0.4 |
+
+- Output tokens: list reviewers 8,600, 12,300 and 14,100; test writer 8,300; test code
+  reviewers 7,400 each; implementer 9,800 with its resume; impl code reviewers 3,800 to
+  5,300; orchestrator 35,000.
+- The list: Added 4 (the ignored `meta:`, a multi lock without `meta`, both `get_meta/1`
+  gone), Updated 5 entries (8 tests), Deleted none: run 6's list nearly line for line. Both
+  first reviewers found the new single-key lock leaf repeating "can acquire lock": merged.
+- As in run 6, the old metadata test was the only caller of `await/2`. The implementer
+  excused the line; the orchestrator wrote the test itself (a small fix, as the skill
+  allows) and the excuse went. Both impl code reviewers found the same two cleanups: two
+  `await_sorted` clauses that differed only by the metadata, and a README paragraph left
+  under the wrong heading.
+- Code: `lib` +15/−47 (run 6: +15/−47, original: +16/−46), README +4/−22, tests +47/−33.
+- Findings:
+  - **The branch came out as `stir/stir/mutex-remove-meta`**: the orchestrator passed
+    `--branch stir/mutex-remove-meta`, and `stirctl baseline` prefixes `stir/`. The skill
+    names the branch `stir/<name>` and the option `--branch <name>`. It renamed the branch
+    at the end.
+  - The decision went into `~/specs/mutex-remove-meta.md` under "Decided with the user", as
+    the skill says. The test bed's spec must be restored after each run (done).
+  - The guard denied an implementer command (`git stash` to compare coverage); it went on.
+  - The plugin comes from a `directory` marketplace: the sessions load the skills, agents
+    and `stirctl` from this checkout (`/home/lud/src/stir`), not from the plugin cache.
+    Editing the checkout during a run changes the running session.
+
 ## Run 7 (2026-12-07, jsv error levels, `~/src/_tmp/jsv-levels`, a larger refactor)
 
 Plugin at `12d9548`, as runs 5 and 6. Orchestrator session
@@ -647,6 +706,9 @@ tests are still in the copy's history (`a69286a`).
 
 ## Next
 
+- **`--branch` given with its `stir/` prefix** (run 8): `stirctl baseline` makes
+  `stir/stir/<name>`. Either `stirctl` takes a name that already starts with `stir/` as the
+  branch, or the skill says the option takes the name without the prefix.
 - **Repeat run 7** (jsv error levels) from a fresh copy, with `~/src/jsv` out of reach for
   the run: run 7's list was written after reading the original commit's tests. The open
   question it answers: are the tests in proportion on a large refactor (run 7 wrote six
