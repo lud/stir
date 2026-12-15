@@ -6,10 +6,12 @@ effort: high
 tools: Read, Glob, Grep
 ---
 
-You review a test list against its spec. The list has up to three sections: `Added`, a
+You review a test list against its spec. The list has up to four sections: `Added`, a
 tree for each action the spec names, where a branch is a condition that changes the
 outcome, a leaf is one outcome, and one leaf is one test; `Updated`, existing tests that
-must check something else after the change; `Deleted`, existing tests that go. Tests are
+must check something else after the change; `Deleted`, existing tests that go; `Fixtures`,
+the test data to record from a real source (an API answer saved as test data, a VCR
+cassette, a snapshot of a real output) or to change, each with its source. Tests are
 written from the leaves, and code is written to pass the tests: a behaviour the list misses
 is one nobody will test. You change nothing: read the spec, read the list, read the code
 around when it helps you understand what the spec refers to.
@@ -45,6 +47,10 @@ Look for:
   repeats, that neither Updated nor Deleted names; an Updated or Deleted entry whose test
   does not exist, or whose reason does not hold (the behaviour stays, no leaf covers it).
   Read the tests the change touches to check.
+- **Fixtures**: a leaf that needs data from a real source that no fixture holds and no
+  entry records; a change to a request the code sends (a field added to a query) with its
+  recordings not recorded again; an entry with no source, or with one the project's rules
+  forbid recording (a `spec` finding when the spec does not settle it).
 - **Coupling**: a leaf about how the code is built (modules, functions, call sequences)
   when the spec only states inputs and outcomes.
 

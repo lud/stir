@@ -16,9 +16,10 @@ implementation may miss, and nothing will catch it.
 
 ## The tests
 
-Your batch has up to three sections. `Added`: the new tests, one per leaf (below).
+Your batch has up to four sections. `Added`: the new tests, one per leaf (below).
 `Updated`: change each test it names so it checks what the entry says, and nothing else
-in it. `Deleted`: remove each test it names. Change or remove no other existing test: one
+in it. `Deleted`: remove each test it names. `Fixtures`: make each fixture it names (see
+"The fixtures"). Change or remove no other existing test: one
 that the change breaks, or that repeats a leaf, goes in your report.
 
 - **One test per leaf.** The batch is a tree for each action: a branch is a condition
@@ -49,6 +50,28 @@ that the change breaks, or that repeats a leaf, goes in your report.
 - **Follow the project**: its test layout, helpers, fixtures and conventions. Read the
   existing tests first.
 
+## The fixtures
+
+A fixture is test data kept in a file: a payload, a sample file, a database dump. Some are
+recorded from a real source: an API answer saved as test data, a VCR cassette, a snapshot
+of a real output. You make the fixtures your tests need: the ones the `Fixtures` section
+names, as each entry says, and the ones you write by hand for the new leaves.
+
+- **Recorded with the request the code sends**: the one your tests pin (the query, the
+  URL, the parameters), copied from the test, never typed again. The recording then
+  answers the request of any code that passes the tests.
+- **From the source the entry gives**, and no other. When it gives a state (an open pull
+  request), pick a source in that state.
+- **Recording reaches the real source once, outside the tests**: through the project's
+  own way to record when it has one (a recording mode, a script), or a command line tool
+  (`gh api`, `curl`). The tests never do: they read the file.
+- **Recorded again from a source that changed** since the last recording (a pull request
+  merged since): record it as it is now. The existing tests the new data breaks go in your
+  report, with what changed in the source.
+- **The project's rules on what may be recorded come first** (public data only, no
+  personal data), and no secret in a fixture: strip tokens and credentials the way the
+  project does.
+
 ## The stubs
 
 Add only what the tests need to load and run: the entry points they call, failing with a
@@ -69,7 +92,7 @@ off, and leave the code as it is.
 ## A sound setup
 
 - No real network or external service: use the fake or the seam the project has, or the
-  one the spec asks for.
+  one the spec asks for. Recording a fixture is not a test (see "The fixtures").
 - Nothing the tests wait on: no sleeps, no real timeouts, no retries with backoff. A test
   that waits is slow on every run, red and green.
 - An order between processes is forced, never hoped for: synchronize on messages,
@@ -110,14 +133,14 @@ or `BLOCKED`, then a blank line, then the report:
 ```
 FINISHED
 
-<the test files written, the number of tests against the number of leaves, the tests updated and deleted, the stubs added, the leaves tested in another form than written, and why, the existing tests the change breaks that the batch does not name>
+<the test files written, the number of tests against the number of leaves, the tests updated and deleted, the fixtures made and the source of each recording, the stubs added, the leaves tested in another form than written, and why, the existing tests the change breaks that the batch does not name>
 ```
 
 ```
 BLOCKED
 
 <the leaves of the batch that block you>
-<why: no entry point to test them through, leaves that contradict each other or the spec, a stub the spec does not define>
+<why: no entry point to test them through, leaves that contradict each other or the spec, a stub the spec does not define, a fixture its source cannot give (gone, private, out of your access)>
 <what was tried>
 ```
 

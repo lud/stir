@@ -33,11 +33,12 @@ the directory of the test lists is one a later run finds only by its path.
 
 ## 2. Write it
 
-The list has up to three sections, each written only when it has entries:
+The list has up to four sections, each written only when it has entries:
 
 - `### Added`: the new behaviours, as trees (below). Most lists have only this one.
 - `### Updated`: existing tests that must check something else after the change.
 - `### Deleted`: existing tests that go.
+- `### Fixtures`: the test data the tests need recorded from a real source, or changed.
 
 When batches were agreed with the user (`SKILL.md`, section 3), each has its
 `## Batch: <name>` heading, in their order, with its own sections.
@@ -126,6 +127,41 @@ Existing tests the list does not name stay as they are.
   destination is now kept (Added: "a file at the destination")
 ```
 
+### Fixtures
+
+A fixture is test data kept in a file: a payload, a sample file, a database dump. Some are
+recorded from a real source: an API answer saved as test data, a VCR cassette, a snapshot
+of a real output. The test writer makes the fixtures, never you. The list names those it
+cannot make from the spec and the code alone:
+
+- **A fixture recorded from a real source**, new or recorded again: its path, its source,
+  and the request it records, as the spec or the leaves name it (the details query, the
+  export endpoint). The source is named (`lud/jsv#170`), or given by the state it must be
+  in when that state matters to the tests (an open pull request of `lud/jsv`). Recorded
+  again: from the same source, or from which other.
+- **An existing fixture that must change**, recorded or written by hand: its path, and
+  what it holds now.
+
+A fixture the test writer writes by hand for a new leaf needs no entry. A change to the
+request the code sends (a field added to a query) is an entry for each recording of that
+request: recorded again.
+
+The source is a decision: when the spec does not give it, it is a spec gap, for the user.
+The project's rules on what may be recorded (public data only, no personal data) apply.
+
+To learn what the source answers, and so where the branches are, call it yourself, read
+only, from your scratchpad: what goes into the project is the test writer's. Write the
+leaves from the spec, not from what a recording holds.
+
+```markdown
+### Fixtures
+
+- `tests/fixtures/github/pr_details_bot.json`: recorded from `lud/jsv#170`, a pull request
+  opened by a bot, with the details query
+- `tests/fixtures/github/pr_details.json`: recorded again with the new details query, from
+  the same pull requests
+```
+
 ### Strict code
 
 The code is strict (`SKILL.md`, "Strict code"): an edge left out of the list crashes it,
@@ -143,7 +179,7 @@ last round to the summary: the user may ask for another round while the batches 
 ## 4. Summary
 
 The summary of the list: its path, its number of leaves (the new tests), the number of
-tests it updates and deletes, the findings you rejected and why, and the findings out of
+tests it updates and deletes, the number of fixtures it records or changes, the findings you rejected and why, and the findings out of
 scope. It asks nothing: the decisions the list needed reached the user as spec gaps while
 you wrote and reviewed it, and they may still change the list, or ask for changes, while
 the batches run. `SKILL.md` says when it goes to the user.

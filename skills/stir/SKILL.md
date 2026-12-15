@@ -145,7 +145,7 @@ writer and the implementer get them too.
 
 Look for the questions the spec leaves open that the tests depend on: an outcome it does
 not state, a value it does not choose, a failure with no behaviour, two rules that
-disagree. Ask them now, all of them: a gap found here is one that does not stop the
+disagree, the source of a fixture to record (`test-list.md`, "Fixtures"). Ask them now, all of them: a gap found here is one that does not stop the
 batches later.
 
 **The list only.** When the user asks for the list only, skip the batches: write the list
@@ -177,8 +177,9 @@ next. Batches are headings in the list:
 - `test/activation_test.exs`, "...": ...
 ```
 
-Each batch has the sections of the list it needs (`Added`, `Updated`, `Deleted`), and only
-those. An Updated or Deleted entry goes in the batch whose change makes it necessary.
+Each batch has the sections of the list it needs (`Added`, `Updated`, `Deleted`,
+`Fixtures`), and only those. An Updated, Deleted or Fixtures entry goes in the batch whose
+change makes it necessary.
 
 ### Choosing the batches
 
@@ -244,8 +245,13 @@ Start a `stir:test-writer` subagent (Agent tool) with:
   now.
 
 Decisions reach it through the spec, changes to existing tests through the batch's
-`Updated` and `Deleted` sections: not through your brief. Nor your opinion on how to write
-the tests, unless the spec asks for it.
+`Updated` and `Deleted` sections, the fixtures to record or change through its `Fixtures`
+section: not through your brief. Nor your opinion on how to write the tests, unless the
+spec asks for it.
+
+The fixtures are the test writer's, recorded ones included (an API answer, a VCR
+cassette): never record one or write one into the project yourself, at any step. A fixture
+you would change goes into the `Fixtures` section of the batch, and to the test writer.
 
 For the next batches, resume the same test writer (SendMessage) with the section of the new
 batch: it knows the codebase, the test helpers and the fixtures already, which a fresh one
@@ -256,7 +262,10 @@ The test writer hands back one of:
 
 - `FINISHED`: a gate ran the test writer checks (formatter, linter, compiler or type
   checker) before it let the report through. Read the report: the leaves tested in another
-  form than written, the notes. Look at the tests.
+  form than written, the notes. Look at the tests. Existing tests it reports broken that
+  the batch does not name (a fixture recorded again holds other data): add them to the
+  batch's `Updated` section, or give the fixture another source in its `Fixtures` entry,
+  then resume it (SendMessage) with the change.
 - `BLOCKED`: judge. A leaf is wrong or untestable as written: fix the list (a change of
   behaviour goes to the user), then resume the test writer (SendMessage) with the change.
   The spec has a gap: ask the user.
