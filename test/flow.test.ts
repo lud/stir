@@ -333,14 +333,26 @@ describe("batches", () => {
     assert.equal(readBatch(dir)?.branch, "main");
   });
 
-  test("baseline switches to an existing branch, with the tests", async () => {
+  test("baseline refuses a branch that exists, before committing", async () => {
     const dir = project();
     git(["branch", "stir/feature"], dir);
+    const base = head(dir);
+    write(dir, { "test/a.test": "a\n", "names.txt": "first\n" });
+    const result = await stirctl(dir, ["baseline", "demo", "--branch", "stir/feature"]);
+    assert.equal(result.code, 2);
+    assert.equal(result.stderr, "stirctl: --branch: stir/feature exists already: name a new branch, or switch to it to work on it\n");
+    assert.equal(branch(dir), "main");
+    assert.equal(head(dir), base);
+    assert.equal(readBatch(dir), null);
+  });
+
+  test("baseline takes --branch naming the current branch", async () => {
+    const dir = project();
+    git(["switch", "-q", "-c", "stir/feature"], dir);
     write(dir, { "test/a.test": "a\n", "names.txt": "first\n" });
     assert.equal((await stirctl(dir, ["baseline", "demo", "--branch", "stir/feature"])).code, 0);
     assert.equal(branch(dir), "stir/feature");
-    assert.equal(git(["log", "-1", "--format=%s"], dir).trim(), "test(demo): add the tests");
-    assert.equal(git(["rev-parse", "main"], dir).trim(), head(dir, "HEAD~1"));
+    assert.equal(readBatch(dir)?.branch, "stir/feature");
   });
 
   test("baseline takes any branch name git takes", async () => {

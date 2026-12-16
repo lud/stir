@@ -15,7 +15,7 @@ const USAGE = `Usage: stirctl <command>
 
   baseline <batch> [--branch <name>] [--protect <path>]...
                                Run the test writer checks, commit the tests of the batch, record
-                               the baseline. On the branch <name>, created when missing, or on
+                               the baseline. On a new branch <name>, refused when it exists, or on
                                the current branch. --protect adds a path to the protected paths
                                of the batch, unless it is outside the repository or git ignores it.
   verify [--baseline <sha>]    Check protected paths, test list and the implementer checks
@@ -97,6 +97,9 @@ function commitBaseline(io: Io, { positionals, values }: Args): number {
   if (existing !== null && (branch !== existing.branch || current !== existing.branch)) {
     throw new StirError(`batch "${batch}" is in progress on ${existing.branch}: switch back to it first`);
   }
+  if (branch !== current && gitOk(["rev-parse", "--verify", `refs/heads/${branch}`], root)) {
+    throw new StirError(`--branch: ${branch} exists already: name a new branch, or switch to it to work on it`);
+  }
   if (existing === null && git(["status", "--porcelain", "--", ".", ...excluding(LOCAL_CONFIG_PATH, root)], root).trim() === "") {
     throw new StirError("nothing to commit: write the tests first");
   }
@@ -105,10 +108,7 @@ function commitBaseline(io: Io, { positionals, values }: Args): number {
     print(io, `FAILED\n\n${problems.join("\n\n")}\n\nNothing was committed: fix it, then run \`stirctl baseline ${batch}\` again.`);
     return 1;
   }
-  if (branch !== current) {
-    const exists = gitOk(["rev-parse", "--verify", `refs/heads/${branch}`], root);
-    git(exists ? ["switch", "-q", branch] : ["switch", "-q", "-c", branch], root);
-  }
+  if (branch !== current) git(["switch", "-q", "-c", branch], root);
   const { inside, outside, ignored } = protectPaths(io, root, values.protect ?? []);
   const protect = [...new Set([...(existing?.protect ?? []), ...inside])];
   const base = existing?.base ?? git(["rev-parse", "HEAD"], root).trim();
