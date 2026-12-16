@@ -103,8 +103,8 @@ it shows changes, list them to the user and ask whether they go into the work, o
 the user commits or stashes them first. The spec and the test list stir works on are part
 of the work, written in this session or in an earlier one: no need to ask about them.
 
-Then check the branch. All the batches of a feature go on one branch, and several sessions
-often run on it, one after the other. Its name follows the rules of the user or the project
+Then check the branch. All the batches of a run go on one branch, and a run may take several
+sessions, one after the other. Its name follows the rules of the user or the project
 on branch names, when they have some (in their instructions, a contributing guide). Without
 rules, it is `stir/<name>`, where `<name>` is the name of the spec's file without its
 extension, or the branch name its tracker gives the issue, or the feature in kebab-case.
@@ -112,7 +112,10 @@ extension, or the branch name its tracker gives the issue, or the feature in keb
 - a branch whose scope is the feature you implement, or a broader one: stay on it;
 - the default branch (`main`, `master`): you will create the branch with `--branch
   <branch>` on the first `stirctl baseline`, `<branch>` being its whole name, any prefix
-  included: `stirctl` adds none;
+  included: `stirctl` adds none. Each run gets a new branch, and `stirctl` refuses one that
+  exists: when the name is taken, add the part the run builds, or a number
+  (`stir/signals-2`). A taken branch not merged into the default branch may hold an earlier
+  run of the spec: ask the user whether to work on it instead;
 - any other branch: ask the user. They may say to go on anyway: then stay on it.
 
 ## 2. The spec and the test list
@@ -131,11 +134,14 @@ reviewers never see. In a spec the user wrote, add it to a `## Decided with the 
 section at its end, created the first time.
 
 Then the test list. Lists are found by their first line, `Spec: <path of the spec>`,
-never by their name. The user gives its path, or a rule of the project says where it is;
-otherwise look in the directory of the test lists for the `*.test.md` file whose first line
-names the spec. When the user names neither a spec nor a list, look there for the
-unfinished lists: the `*.test.md` files with a batch not marked `(done)`, or no batch yet.
-One: confirm it with the user. Several: ask which. None: ask for the spec.
+never by their name. A list is the working document of one run: once its batches are all
+`(done)`, its run is over, and a new run writes a new list. Read no finished list: what is
+built is in the spec and the code. The user gives the path of the list, or a rule of the
+project says where it is; otherwise look in the directory of the test lists for the
+unfinished `*.test.md` file whose first line names the spec, and write a new list when there
+is none. When the user names neither a spec nor a list, look there for the unfinished
+lists: the `*.test.md` files with a batch not marked `(done)`, or no batch yet. One:
+confirm it with the user. Several: ask which. None: ask for the spec.
 
 **Gaps first.** Read the spec, the list when there is one, the code the spec builds on and
 its existing tests. When the project has skills or written conventions for the kind of code
@@ -146,8 +152,28 @@ writer and the implementer get them too.
 
 Look for the questions the spec leaves open that the tests depend on: an outcome it does
 not state, a value it does not choose, a failure with no behaviour, two rules that
-disagree, the source of a fixture to record (`test-list.md`, "Fixtures"). Ask them now, all of them: a gap found here is one that does not stop the
-batches later.
+disagree, the source of a fixture to record (`test-list.md`, "Fixtures"), the parts the
+spec itself leaves open. Ask them now, all of them: the user may have the answers. Discuss
+them as long as the user wants; each ends either settled, its decision in the spec, or with
+the user agreeing to leave its part for a later run. Go on to the list only when every
+question has ended one way or the other.
+
+**Build what is defined.** Then sort the parts of the spec. A part is defined when its
+leaves can be written from the spec as it stands, with no decision pending, its own or one
+of a part it depends on (the rows an output maps to wait on the shape of that output). A
+detail a leaf can leave open does not hold its part back ("a message saying it is
+offline", `test-list.md`). A part is open when its leaves cannot be written without a
+decision the user has not taken. The run builds every defined part, completely, and leaves
+out the open parts and the parts the spec records as built (`## Built`, section 4.6).
+
+**The scope is fixed with the list.** A gap found later in a part the run builds goes to
+the user: the part cannot be built without it. When the answer shows the part waits on a
+decision not taken, it becomes open: take its leaves out of the list (then `stirctl
+baseline`, section 3, "The test list"), and name it with the parts left for a later run.
+A decision the user takes during the run on an open part goes into the spec, and the part
+waits for a later run. When the user starts designing an open part during the run, say
+once that it is better done in a new session, whose context holds only the spec, then
+follow them.
 
 **The list only.** When the user asks for the list only, skip the batches: write the list
 (`test-list.md`) without batch headings, give its summary, and stop. A later `/stir:stir`
@@ -185,7 +211,8 @@ change makes it necessary.
 ### Choosing the batches
 
 When there is no list, or a list without `## Batch: <name>` headings, choose the batches
-from the spec, before writing the list, and from the list when it exists:
+from the defined parts of the spec (section 2), before writing the list, and from the list
+when it exists:
 
 - One batch, unless it would be too large to review at once: more than about 80 tests
   (the leaves of the list; without a list, estimate them from the spec). A topic alone is
@@ -200,9 +227,9 @@ from the spec, before writing the list, and from the list when it exists:
   integration comes first, so a change of direction shows after one batch.
 - The names are short, in kebab-case once turned into the `<batch>` of `stirctl`.
 
-A spec that needs more than 4 batches is too large for one stir run: tell the user, and
-propose how to split the spec (the parts that stand on their own, in the order to build
-them). The user decides: split it, or go on with more batches.
+A spec whose defined parts need more than 4 batches is too large for one stir run: tell
+the user, and propose how to split the spec (the parts that stand on their own, in the
+order to build them). The user decides: split it, or go on with more batches.
 
 ### Asking the user
 
@@ -224,8 +251,9 @@ When there is no list, write it now, with the batches agreed: read `test-list.md
 follow it.
 
 Before the first batch, tell the user in a message, and go on: the path of the list, its
-summary when you wrote it in this run (`test-list.md`, section 4), and the batches to
-build, in order, each with what it covers in one line and its number of tests.
+summary when you wrote it in this run (`test-list.md`, section 4), the batches to build, in
+order, each with what it covers in one line and its number of tests, and the parts left for
+a later run.
 
 The list stays editable while the batches run: a change of behaviour goes to the user, a
 rewording does not. Any change to the list, like any change to the tests, is followed by
@@ -377,7 +405,10 @@ maximum is a cap, not a target.
 
 ### 4.6 Finish the batch
 
-Mark the batch done in the list: `## Batch: <name> (done)`. Commit it with the round:
+Mark the batch done in the list: `## Batch: <name> (done)`. Record in the spec the parts the
+batch built, in a `## Built` section at its end, created the first time: one line per part,
+in the spec's words. A later run reads it to leave those parts out. Commit both with the
+round:
 
 ```
 stirctl commit-round "docs(<batch>): mark the batch done"
@@ -392,4 +423,6 @@ report the batch (section 5) and end your turn: the next one starts when they sa
 
 Report to the user, per batch: what was built, the review rounds and what each changed,
 the findings you rejected and why, the findings out of scope, the excuses added, and any
-spec gap you met. Then the batches left, if any.
+spec gap you met. Then the batches left, if any, and the parts of the spec left out as
+open: they go to a later run once the spec settles them, designed outside the run,
+preferably in a new session.

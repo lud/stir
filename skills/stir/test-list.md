@@ -26,12 +26,22 @@ Within those, name it so that a reader recognises its spec: the spec's file name
 `.test.md` in place of its extension; the name of its folder when the file name says
 nothing (`spec.md`, `README.md`); beside the spec when the spec is in the directory of the
 test lists, as the specs you write are (`<name>.md` gives `<name>.test.md`). When the name is
-taken by the list of another spec, choose another.
+taken, by the list of another spec or of an earlier run of this one, add the part the list
+covers, or a number (`signals-2.test.md`).
 
 The user or a rule of the project may put the list elsewhere: follow them. A list outside
 the directory of the test lists is one a later run finds only by its path.
 
 ## 2. Write it
+
+The list covers the parts of the spec the run builds (`SKILL.md`, section 2): the defined
+parts, not yet built. When it leaves open parts for a later run, its second line names
+them, in the spec's words:
+
+```markdown
+Spec: docs/specs/signals.md
+Left for a later run: the signal rows, the flags
+```
 
 The list has up to four sections, each written only when it has entries:
 
@@ -91,7 +101,9 @@ it to the user with the list.
   the code is built. A spec about a low-level piece may have its functions as actions.
 - **Nothing the spec does not ask for**, and nothing about behaviour the work does not
   change. A question the spec leaves open that a leaf depends on goes to the user: ask,
-  and write the answer into the leaf and into the spec once they decide.
+  and write the answer into the leaf and into the spec once they decide. When the user
+  leaves it open and the leaf cannot be written without it, its part leaves the list
+  (`SKILL.md`, "The scope is fixed with the list").
 - **Shared branches written once.** When several actions branch the same way (the same
   kinds of failure, the same states of a file), define those branches once, each with its
   outcome, and refer to them under each action. A reference puts those leaves under the
@@ -179,7 +191,8 @@ last round to the summary: the user may ask for another round while the batches 
 ## 4. Summary
 
 The summary of the list: its path, its number of leaves (the new tests), the number of
-tests it updates and deletes, the number of fixtures it records or changes, the findings you rejected and why, and the findings out of
-scope. It asks nothing: the decisions the list needed reached the user as spec gaps while
-you wrote and reviewed it, and they may still change the list, or ask for changes, while
-the batches run. `SKILL.md` says when it goes to the user.
+tests it updates and deletes, the number of fixtures it records or changes, the parts left
+for a later run, the findings you rejected and why, and the findings out of scope. It asks
+nothing: the decisions the list needed reached the user as spec gaps while you wrote and
+reviewed it, and they may still change the list, or ask for changes, while the batches
+run. `SKILL.md` says when it goes to the user.

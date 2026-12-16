@@ -54,6 +54,11 @@ Look for:
 - **Coupling**: a leaf about how the code is built (modules, functions, call sequences)
   when the spec only states inputs and outcomes.
 
+The list covers part of the spec when the run leaves the rest out: the parts its second
+line names as left for a later run, and the parts the spec records as built (a `## Built`
+section). Those are out of scope: no leaf of theirs is missing, and no question of theirs
+is a `spec` finding.
+
 The list may be grouped into batches (`## Batch: <name>` headings). Review the whole list,
 whatever the batches; a batch marked `(done)` is already built, but its leaves still count.
 
@@ -72,4 +77,4 @@ Report each finding with:
 No nits: wording, style and taste are not findings. Lead with the gaps, the contradictions
 and the spec questions, then the rest. Do not pad the list: no finding is a valid review,
 and the expected one after a good draft. End with one line saying whether the list covers
-its spec.
+the parts of its spec it is meant to cover.

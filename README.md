@@ -115,6 +115,11 @@ Or discuss the feature with Claude first, then call `/stir:stir`: the
 conversation becomes the spec, and stir writes it to a file for the agents to
 read.
 
+Stir asks the questions your spec leaves open, then builds every part of the
+spec that is settled. The parts still waiting on a decision are left for a
+later run, and stir records in the spec the parts it built, so the next run
+starts where this one ended.
+
 Stir drives git during the run, so start from a clean working tree. Unless you
 are already on a branch for the feature, stir creates one, named
 `stir/<name>`, or following your project's branch naming rules. It commits as
