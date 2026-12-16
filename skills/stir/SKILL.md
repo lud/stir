@@ -100,8 +100,10 @@ working tree is the batch's.
 
 So start from a clean working tree. Run `git status` now, before writing anything: when
 it shows changes, list them to the user and ask whether they go into the work, or whether
-the user commits or stashes them first. The spec and the test list stir works on are part
-of the work, written in this session or in an earlier one: no need to ask about them.
+the user commits or stashes them first. The spec stir works on is part of the work,
+written in this session or in an earlier one: no need to ask about it. The test lists, and
+the specs stir writes, are in the directory of the test lists, which git ignores: they are
+the working documents of a run, never committed.
 
 Then check the branch. All the batches of a run go on one branch, and a run may take several
 sessions, one after the other. Its name follows the rules of the user or the project
@@ -168,8 +170,9 @@ out the open parts and the parts the spec records as built (`## Built`, section 
 
 **The scope is fixed with the list.** A gap found later in a part the run builds goes to
 the user: the part cannot be built without it. When the answer shows the part waits on a
-decision not taken, it becomes open: take its leaves out of the list (then `stirctl
-baseline`, section 3, "The test list"), and name it with the parts left for a later run.
+decision not taken, it becomes open: take its leaves out of the list, and their tests
+when written (then `stirctl baseline`, section 3, "The test list"), and name it with the
+parts left for a later run.
 A decision the user takes during the run on an open part goes into the spec, and the part
 waits for a later run. When the user starts designing an open part during the run, say
 once that it is better done in a new session, whose context holds only the spec, then
@@ -177,8 +180,8 @@ follow them.
 
 **The list only.** When the user asks for the list only, skip the batches: write the list
 (`test-list.md`) without batch headings, give its summary, and stop. A later `/stir:stir`
-finds it and chooses the batches; the spec and the list stay uncommitted until stir
-commits them with the tests of the first batch.
+finds it and chooses the batches; the decisions written into a spec of the user stay
+uncommitted until stir commits them with the tests of the first batch.
 
 ## 3. Batches
 
@@ -256,8 +259,8 @@ order, each with what it covers in one line and its number of tests, and the par
 a later run.
 
 The list stays editable while the batches run: a change of behaviour goes to the user, a
-rewording does not. Any change to the list, like any change to the tests, is followed by
-`stirctl baseline <batch>` before an implementer works again (section 4.2).
+rewording does not. Any change to the tests is followed by `stirctl baseline <batch>`
+before an implementer works again (section 4.2).
 
 ## 4. Each batch
 
@@ -303,13 +306,10 @@ The test writer hands back one of:
 ### 4.2 Commit the tests
 
 ```
-stirctl baseline <batch> --protect <path of the list> [--branch <branch>]
+stirctl baseline <batch> [--branch <branch>]
 ```
 
-`--branch` on the first batch only, when you create the branch (section 1). `--protect` adds
-the list to the protected paths of the batch: it is committed with the tests, and the gate
-refuses an implementer that changes it. A list outside the repository, or one git ignores,
-is not protected: `baseline` says so and goes on.
+`--branch` on the first batch only, when you create the branch (section 1).
 
 The first `stirctl baseline` of a batch commits every uncommitted change of the working tree
 with the tests: since section 1, that is only the work of the batch. It first runs the test
@@ -319,7 +319,7 @@ commits, records the baseline and lists the tests. **Keep the baseline SHA it pr
 check the implementer's work against it, not against anything on disk. It also prints the
 ranges the reviewers get.
 
-**After any change to the tests or the list, run `stirctl baseline <batch>` again before the
+**After any change to the tests, run `stirctl baseline <batch>` again before the
 implementer works on them, started fresh or resumed with SendMessage.** It commits the
 tests and records a new baseline: keep its SHA. Without it, the gate compares the
 implementer's work with the old baseline and refuses it for your changes, telling it to
@@ -407,8 +407,8 @@ maximum is a cap, not a target.
 
 Mark the batch done in the list: `## Batch: <name> (done)`. Record in the spec the parts the
 batch built, in a `## Built` section at its end, created the first time: one line per part,
-in the spec's words. A later run reads it to leave those parts out. Commit both with the
-round:
+in the spec's words. A later run reads it to leave those parts out. Commit the spec with
+the round, when git tracks it (a spec stir wrote is in the directory of the test lists):
 
 ```
 stirctl commit-round "docs(<batch>): mark the batch done"
@@ -425,4 +425,6 @@ Report to the user, per batch: what was built, the review rounds and what each c
 the findings you rejected and why, the findings out of scope, the excuses added, and any
 spec gap you met. Then the batches left, if any, and the parts of the spec left out as
 open: they go to a later run once the spec settles them, designed outside the run,
-preferably in a new session.
+preferably in a new session. When stir wrote the spec, give its path: it is a working
+document git ignores, and a user who wants to keep the requirements moves it with their
+specs.

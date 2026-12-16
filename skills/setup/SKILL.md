@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Set up the stir flow in the current project with the user. Checks the prerequisites (git, Node), offers `excuse` (strongly recommended), then writes `.claude/stir.json`, the stir configuration: the protected test paths, the command listing the tests, the checks the test writer's tests must pass, the checks the implementer's work must pass, the checks run when Claude ends a turn outside a batch, the review rounds. Use when the user asks to set up or configure stir, or when stir says it is not set up.
+description: Set up the stir flow in the current project with the user. Checks the prerequisites (git, Node), offers `excuse` (strongly recommended), then writes the stir configuration, `.claude/stir.json` for the team or `.claude/stir.local.json` for the user only, and has git ignore the test lists' directory (`.stir/`). The configuration holds the protected test paths, the command listing the tests, the checks the test writer's tests must pass, the checks the implementer's work must pass, the checks run when Claude ends a turn outside a batch, the review rounds. Use when the user asks to set up or configure stir, or when stir says it is not set up.
 allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/stirctl:*)
 ---
 
@@ -10,7 +10,8 @@ stir implements a spec batch by batch, from a test list: the `stir:test-writer` 
 writes the tests of a batch, the `stir:implementer` subagent writes the code and cannot
 change the tests, a gate checks the work of both before they hand back, and fresh reviewers
 review the tests, then the code. The project tells stir what the
-tests are and what the gate checks, in `.claude/stir.json`.
+tests are and what the gate checks, in `.claude/stir.json`, or in `.claude/stir.local.json`
+when stir is for the user only.
 
 Set it up with the user: propose from what you find in the project, ask, and write only
 what the user agreed to. Look through the project before asking, then ask:
@@ -28,7 +29,33 @@ The configuration now:
 
 !`${CLAUDE_PLUGIN_ROOT}/bin/stirctl config`
 
-## 1. Prerequisites
+## 1. For the team, or for the user only
+
+The test lists, and the specs stir writes when the spec is not a file, are the working
+documents of a run: what the product must do is in the user's specs, what it does is in the
+tests and the code. They go to the directory of the test lists (`testListDir`, `.stir` by
+default, section 8), which git ignores: stir commits the tests and the code, never these
+documents. The implementer works from the tests alone, and the tests are protected.
+
+Ask whether stir is for the team or for the user alone, in the first questions: it decides
+the file the setup writes and where git learns to ignore the directory.
+
+- For the team: `.claude/stir.json`, and the directory in the project's `.gitignore`, both
+  committed: a teammate never runs the setup, and their clone must ignore the directory
+  too.
+- For the user only, no trace of stir in the repository (a project whose team does not use
+  stir): `.claude/stir.local.json`, and both it and the directory in the `info/exclude`
+  file of the git directory, for this clone only.
+
+When the configuration above is read from `.claude/stir.json`, the team uses stir: skip the
+question, unless the user asks for settings of their own (`.claude/stir.local.json`,
+section 9). An earlier setup may have committed the test lists: in the directory its
+`testListDir` names, or in `context/stir`, the former default, when it names none (stir
+now looks in `.stir`). When git tracks lists there, propose to move the directory to
+`.stir`, the run in progress with it, and to remove the old lists from git (`git rm -r
+--cached`): they are the working documents of runs that are over.
+
+## 2. Prerequisites
 
 - A git repository with at least one commit: `stirctl baseline` branches from it.
 - Node 22.18 or later on the `PATH` (`node --version`): `stirctl` runs on it.
@@ -49,7 +76,7 @@ the setup would add. Setting it up needs both:
   load the `excuse` skill and install the binary as its `install.md` says, once the user
   agrees. Run `excuse --version` again to confirm.
 
-## 2. Protected paths
+## 3. Protected paths
 
 The globs of the files the implementer must not change: the tests, and what they rely on
 (fixtures, test helpers, snapshots, test configuration). Find them in the project
@@ -77,7 +104,7 @@ explain this. A test configuration that also holds the coverage settings
 (`vitest.config.ts`, `jest.config.js`) stays out of the protected paths for the same
 reason.
 
-## 3. The command listing the tests
+## 4. The command listing the tests
 
 Optional. A shell command printing one test name per line: the gate refuses a handback
 that lost a test of the baseline (a test removed, skipped, or a test module unplugged).
@@ -97,7 +124,7 @@ With pnpm, yarn or bun, call the binaries the way the project does (`pnpm exec v
 
 Run it and show the user its output.
 
-## 4. Implementer checks
+## 5. Implementer checks
 
 `implementerChecks`: the commands a `FINISHED` must pass, in order, each run with `sh -c` from the root of the
 repository. The first that fails sends the implementer back with its output (the last 80
@@ -188,11 +215,11 @@ Look at the hooks too: the project's (`.claude/settings.json`,
 `.claude/settings.local.json`) and those of its plugins. A `Stop` hook that checks the
 whole tree (tests, formatter, linter, `excuse`) runs checks the project relies on: its
 commands become checks, when the checks above do not cover them yet. What becomes of the
-hook itself is in section 6. A hook in `.claude/settings.local.json` is likely private to
+hook itself is in section 7. A hook in `.claude/settings.local.json` is likely private to
 the user: ask before turning its commands into checks of the shared `.claude/stir.json`.
-When they stay private, advise `.claude/stir.local.json` (section 8) for these checks.
+When they stay private, advise `.claude/stir.local.json` (section 9) for these checks.
 
-## 5. Test writer checks
+## 6. Test writer checks
 
 `testWriterChecks`: the commands a `FINISHED` of the test writer must pass, in order, each
 run with `sh -c` from the root of the repository, the same shape as `implementerChecks`.
@@ -223,7 +250,7 @@ file, a construct the linter rejects.
 - Not the tests: they fail on purpose when `baseline` runs, the code not being written yet.
 - None is fine: `testWriterChecks` is optional.
 
-## 6. User checks
+## 7. User checks
 
 The stir plugin has a `Stop` hook: when Claude ends a turn in any session of the project,
 it runs the user checks and sends Claude back with the first that fails, its name, command
@@ -259,7 +286,7 @@ the user, with the times, whether to turn the hook on:
   a reason.
 - Off: `"userChecks": []`. The hook does nothing.
 
-The `Stop` hooks that check the whole tree (section 4) do the user checks' job, and fail
+The `Stop` hooks that check the whole tree (section 5) do the user checks' job, and fail
 while a batch is in progress: the tests are red until the implementer is done, its files
 half written. For each one:
 
@@ -279,21 +306,20 @@ half written. For each one:
   they can ask its author for the same skip.
 
 A user who wants it on or off for themselves only, the team choosing otherwise, sets
-`userChecks` in `.claude/stir.local.json` (section 8).
+`userChecks` in `.claude/stir.local.json` (section 9).
 
-## 7. Review rounds and test lists
+## 8. Review rounds and test lists
 
 `minReviewRounds` (1 by default) and `maxReviewRounds` (5 by default): the rounds of the
 review of the production code, the first being two reviewers at once. `maxListReviewRounds` (3 by default):
-the cap of the test list review. `testListDir` (`context/stir` by default): the directory
-of the test lists, and of the specs stir writes when the spec is not a file. Set it to the
-directory of the specs to have each list beside its spec. Keep the defaults unless the user
-wants others.
+the cap of the test list review. `testListDir` (`.stir` by default): the directory of the
+test lists, and of the specs stir writes when the spec is not a file, one git ignores
+(section 1). Keep the defaults unless the user wants others.
 
-## 8. Write and try
+## 9. Write and try
 
-Write `.claude/stir.json`. For example, a TypeScript project tested with Vitest, its tests
-next to the code:
+Write `.claude/stir.json`, or `.claude/stir.local.json` for the user only (section 1).
+For example, a TypeScript project tested with Vitest, its tests next to the code:
 
 ```json
 {
@@ -343,30 +369,30 @@ Then:
    and stop every `stirctl baseline`. Then run `${CLAUDE_PLUGIN_ROOT}/bin/stirctl
    user-check`, unless the user turned the user checks off: a check that fails now sends
    Claude back at the end of its next turn.
-3. For teammates to get stir, the plugin is enabled at project scope: `enabledPlugins` in
-   the committed `.claude/settings.json`, with the plugin's ID as `/plugin` shows it
-   (`stir@<marketplace>`). Not needed when the user loads it with `--plugin-dir`.
-4. Tell the user to commit `.claude/stir.json`; do not commit it yourself unless asked.
+3. Have git ignore the directory of the test lists, `.stir/` unless `testListDir` says
+   otherwise:
+   - For the team: add it to the project's `.gitignore`.
+   - For the user only: add it and `.claude/stir.local.json` to the `info/exclude` file of
+     the git directory (`git rev-parse --git-path info/exclude`), unless the user prefers
+     their global gitignore (`git config core.excludesFile`), for every project. Never to
+     the project's `.gitignore`: it is committed.
 
-A user who wants other settings than the team's (other checks, more review rounds) writes
-`.claude/stir.local.json`: when it exists, stir reads it instead of `.claude/stir.json`,
+   Then check that git ignores them: `git check-ignore .stir/` (and
+   `.claude/stir.local.json` for the user only) prints them.
+4. For the team:
+   - For teammates to get stir, the plugin is enabled at project scope: `enabledPlugins`
+     in the committed `.claude/settings.json`, with the plugin's ID as `/plugin` shows it
+     (`stir@<marketplace>`). Not needed when the user loads it with `--plugin-dir`.
+   - Tell the user to commit `.claude/stir.json` and `.gitignore`; do not commit them
+     yourself unless asked.
+
+   For the user only, the plugin stays enabled at user scope, and the project's
+   `.claude/settings.json` is left as it is.
+
+In a team setup, a user who wants other settings than the team's (other checks, more
+review rounds) writes `.claude/stir.local.json`: when it exists, stir reads it instead of `.claude/stir.json`,
 entirely (no merge). It stays out of git: in the global gitignore
 (`**/.claude/stir.local.json`) or the project's `.gitignore`; `stirctl` never commits it
 either way.
-
-A user who wants no trace of stir in the repository (a project whose team does not use
-it) keeps the test lists out of git too: `.claude/stir.local.json` and no
-`.claude/stir.json`, with the test lists in a directory git ignores, for example
-`"testListDir": ".stir"`. Ignore both for this clone only, in `.git/info/exclude`:
-
-```
-.claude/stir.local.json
-.stir/
-```
-
-or for every project in the global gitignore, without touching the project's
-`.gitignore`. The specs stir writes go to that directory too. stir commits the tests and
-the code as usual, but not the lists: a list git ignores is not protected from the
-implementer, and `stirctl baseline` says so.
 
 Close with how to start: `/stir:stir <path of a spec>`.

@@ -101,7 +101,13 @@ Then, in your project:
 ```
 
 The setup writes `.claude/stir.json`: which files are tests, and which checks
-the test writer and the implementer must pass.
+the test writer and the implementer must pass. It also adds `.stir/` to your
+`.gitignore`: stir keeps the working documents of a run there, the test lists
+and the specs it writes from a conversation.
+
+To use stir in a project whose team does not, the setup can keep it out of the
+repository instead: it writes `.claude/stir.local.json`, and has git ignore it
+and `.stir/` for your clone only.
 
 ## Usage
 
@@ -112,8 +118,8 @@ With a spec in a markdown file:
 ```
 
 Or discuss the feature with Claude first, then call `/stir:stir`: the
-conversation becomes the spec, and stir writes it to a file for the agents to
-read.
+conversation becomes the spec, and stir writes it to a file in `.stir/` for
+the agents to read. Move it with your specs if you want to keep it.
 
 Stir asks the questions your spec leaves open, then builds every part of the
 spec that is settled. The parts still waiting on a decision are left for a
@@ -123,7 +129,8 @@ starts where this one ended.
 Stir drives git during the run, so start from a clean working tree. Unless you
 are already on a branch for the feature, stir creates one, named
 `stir/<name>`, or following your project's branch naming rules. It commits as
-it works and leaves one commit per batch.
+it works and leaves one commit per batch: the tests, the code, and the parts it
+built recorded in your spec. The test list stays in `.stir/`, out of git.
 
 ## Coverage with excuse
 

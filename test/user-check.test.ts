@@ -92,7 +92,7 @@ describe("user-check", () => {
     const { log, runs } = counted();
     const dir = project(userConfig(log));
     await stirctl(dir, ["user-check"]);
-    write(dir, { "context/stir/feature.md": "# Feature\n" });
+    write(dir, { ".stir/feature.md": "# Feature\n" });
     assert.equal((await stirctl(dir, ["user-check"])).stdout, "OK: no change since the user checks passed\n");
     assert.equal(runs().length, 2);
   });
