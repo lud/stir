@@ -140,43 +140,6 @@ describe("user-check", () => {
     assert.deepEqual(runs(), ["first", "first"]);
   });
 
-  describe("--once-per-tree", () => {
-    test("reports a failure once for the same files", async () => {
-      const { log, runs } = counted();
-      const dir = project(userConfig(log));
-      write(dir, { "broken.txt": "x\n" });
-      assert.equal((await stirctl(dir, ["user-check", "--once-per-tree"])).code, 2);
-      const again = await stirctl(dir, ["user-check", "--once-per-tree"]);
-      assert.deepEqual(again, { code: 0, stdout: "no change since the user checks failed: not reported again\n", stderr: "" });
-      assert.deepEqual(runs(), ["first"]);
-    });
-
-    test("reports a failure once when the failing check writes files", async () => {
-      const { log, runs } = counted();
-      const dir = project({ ...CONFIG, userChecks: [{ name: "report", run: `echo run >> ${log}; date +%N > report.txt; exit 1` }] });
-      assert.equal((await stirctl(dir, ["user-check", "--once-per-tree"])).code, 2);
-      assert.equal((await stirctl(dir, ["user-check", "--once-per-tree"])).code, 0);
-      assert.equal(runs().length, 1);
-    });
-
-    test("reports it again once the files change", async () => {
-      const { log } = counted();
-      const dir = project(userConfig(log));
-      write(dir, { "broken.txt": "x\n" });
-      await stirctl(dir, ["user-check", "--once-per-tree"]);
-      write(dir, { "README.md": "changed\n" });
-      assert.equal((await stirctl(dir, ["user-check", "--once-per-tree"])).code, 2);
-    });
-
-    test("reports a failure that a run without it found", async () => {
-      const { log } = counted();
-      const dir = project(userConfig(log));
-      write(dir, { "broken.txt": "x\n" });
-      await stirctl(dir, ["user-check"]);
-      assert.equal((await stirctl(dir, ["user-check", "--once-per-tree"])).code, 2);
-    });
-  });
-
   test("runs the implementer checks when userChecks is absent", async () => {
     const { log, runs } = counted();
     const dir = project({ ...CONFIG, implementerChecks: [{ name: "impl", run: `echo impl >> ${log}` }] });
@@ -238,6 +201,40 @@ describe("user-check-hook", () => {
     assert.equal(await hook(dir, "user-check-hook", { ...stop(), stop_hook_active: true }), null);
     assert.deepEqual(runs(), ["first"]);
     assert.deepEqual(hookLog(dir).map((entry) => entry.decision), ["failed"]);
+  });
+
+  test("lets the next stop through when the failing check writes files", async () => {
+    const { log, runs } = counted();
+    const dir = project({ ...CONFIG, userChecks: [{ name: "report", run: `echo run >> ${log}; date +%N > report.txt; exit 1` }] });
+    assert.equal((await hook(dir, "user-check-hook", stop()))?.decision, "block");
+    assert.equal(await hook(dir, "user-check-hook", stop()), null);
+    assert.equal(runs().length, 1);
+  });
+
+  test("blocks again once the files change", async () => {
+    const { log } = counted();
+    const dir = project(userConfig(log));
+    write(dir, { "broken.txt": "x\n" });
+    await hook(dir, "user-check-hook", stop());
+    write(dir, { "README.md": "changed\n" });
+    assert.equal((await hook(dir, "user-check-hook", stop()))?.decision, "block");
+  });
+
+  test("blocks on a failure that stirctl user-check found", async () => {
+    const { log } = counted();
+    const dir = project(userConfig(log));
+    write(dir, { "broken.txt": "x\n" });
+    await stirctl(dir, ["user-check"]);
+    assert.equal((await hook(dir, "user-check-hook", stop()))?.decision, "block");
+  });
+
+  test("runs stirctl user-check again on a failure the hook reported", async () => {
+    const { log, runs } = counted();
+    const dir = project(userConfig(log));
+    write(dir, { "broken.txt": "x\n" });
+    await hook(dir, "user-check-hook", stop());
+    assert.equal((await stirctl(dir, ["user-check"])).code, 2);
+    assert.deepEqual(runs(), ["first", "first"]);
   });
 
   test("says nothing when the checks pass", async () => {

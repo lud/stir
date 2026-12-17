@@ -22,7 +22,7 @@ export type CheckKind = "test-writer" | "implementer";
 
 export type SavedChecks = { tree: string; outputs: CheckOutput[] };
 
-export type UserCheckRun = { checks: Check[]; tree: string; passed: boolean; oncePerTree: boolean };
+export type UserCheckRun = { checks: Check[]; tree: string; passed: boolean; requireFileChange: boolean };
 
 export const LOCAL_CONFIG_PATH = ".claude/stir.local.json";
 

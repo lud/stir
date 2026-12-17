@@ -9,7 +9,7 @@ export type UserCheck =
   | { outcome: "not set up" }
   | { outcome: "batch in progress"; batch: string }
   | { outcome: "no checks" }
-  | { outcome: "unchanged"; passed: boolean }
+  | { outcome: "unchanged" }
   | { outcome: "passed" }
   | { outcome: "failed"; problems: string[] };
 
@@ -19,7 +19,7 @@ function checkedTree(root: string, config: Config): string {
   return currentTree(root, insideRoot ? [lists] : []);
 }
 
-export function userCheck(cwd: string, oncePerTree: boolean): UserCheck {
+export function userCheck(cwd: string, requireFileChange: boolean): UserCheck {
   const root = repoRoot(cwd);
   if (root === null || !existsSync(configFile(root))) return { outcome: "not set up" };
   const batch = readBatch(root);
@@ -30,10 +30,10 @@ export function userCheck(cwd: string, oncePerTree: boolean): UserCheck {
   const tree = checkedTree(root, config);
   const last = readUserCheck(root);
   const unchanged = last !== null && JSON.stringify(last.checks) === JSON.stringify(checks) && last.tree === tree;
-  if (unchanged && (last.passed || (oncePerTree && last.oncePerTree))) return { outcome: "unchanged", passed: last.passed };
+  if (unchanged && (last.passed || (requireFileChange && last.requireFileChange))) return { outcome: "unchanged" };
   const { problems } = runChecks(checks, root);
   const passed = problems.length === 0;
-  saveUserCheck(root, { checks, tree: passed ? tree : checkedTree(root, config), passed, oncePerTree });
+  saveUserCheck(root, { checks, tree: passed ? tree : checkedTree(root, config), passed, requireFileChange });
   return passed ? { outcome: "passed" } : { outcome: "failed", problems };
 }
 
@@ -41,5 +41,5 @@ export function carryImplementerChecks(root: string): void {
   const config = readConfig(root);
   if (JSON.stringify(config.userChecks) !== JSON.stringify(config.implementerChecks)) return;
   if (readChecks(root, "implementer")?.tree !== currentTree(root)) return;
-  saveUserCheck(root, { checks: config.userChecks, tree: checkedTree(root, config), passed: true, oncePerTree: false });
+  saveUserCheck(root, { checks: config.userChecks, tree: checkedTree(root, config), passed: true, requireFileChange: false });
 }

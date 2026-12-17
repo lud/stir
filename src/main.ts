@@ -21,9 +21,9 @@ const USAGE = `Usage: stirctl <command>
   verify [--baseline <sha>]    Check protected paths, test list and the implementer checks
   commit-round <message>       Commit the current changes
   finish <message>             Squash the batch into one commit and clear its state
-  user-check [--once-per-tree] Run the user checks when no batch is in progress. Exits with 2
-                               when one fails, 1 on an error. Skips files unchanged since the
-                               checks passed; with --once-per-tree, since they failed too.
+  user-check                   Run the user checks when no batch is in progress. Exits with 2
+                               when one fails, 1 on an error. Runs the checks only if files
+                               changed or if the previous run failed.
   status                       Show the batch in progress
   config [<key>]               Show the configuration, or one value of it (for the skills)
 
@@ -38,7 +38,7 @@ Hooks (read the hook input on stdin):
 
 type Args = {
   positionals: string[];
-  values: { baseline?: string; tag?: string; protect?: string[]; "once-per-tree"?: boolean };
+  values: { baseline?: string; tag?: string; protect?: string[] };
 };
 
 const KEBAB = /^[a-z0-9][a-z0-9-]*$/;
@@ -146,10 +146,10 @@ function verify(io: Io, { values }: Args): number {
   return 1;
 }
 
-function runUserCheck(io: Io, { values }: Args): number {
+function runUserCheck(io: Io): number {
   let result;
   try {
-    result = userCheck(io.cwd, values["once-per-tree"] ?? false);
+    result = userCheck(io.cwd, false);
   } catch (error) {
     io.stderr.write(`stirctl: ${error instanceof Error ? error.message : String(error)}\n`);
     return 1;
@@ -165,7 +165,7 @@ function runUserCheck(io: Io, { values }: Args): number {
       print(io, "no user checks: `userChecks` is empty");
       return 0;
     case "unchanged":
-      print(io, result.passed ? "OK: no change since the user checks passed" : "no change since the user checks failed: not reported again");
+      print(io, "OK: no change since the user checks passed");
       return 0;
     case "passed":
       print(io, "OK");
@@ -248,7 +248,7 @@ const COMMANDS: Record<string, Command> = {
   verify: { options: { baseline: { type: "string" } }, run: verify },
   "commit-round": { run: commitRound },
   finish: { run: finish },
-  "user-check": { options: { "once-per-tree": { type: "boolean" } }, run: runUserCheck },
+  "user-check": { run: runUserCheck },
   status: { run: status },
   config: { run: config },
   gate: { run: gate },
