@@ -68,13 +68,18 @@ check only runs the tests, and untested code gets through unless a code reviewer
 
 When the project has no `test-excuses.txt`, ask whether to set up `excuse` now (strongly
 recommended, for the guarantee above) or check the tests only, and name the coverage tool
-the setup would add. Setting it up needs both:
+the setup would add.
 
-- The `excuse` skill, when it is not among your skills: tell the user to install it with
-  `npx skills add lud/excuse-cli`.
-- The `excuse` binary on the `PATH` (`excuse --version`). When the command is not found,
-  load the `excuse` skill and install the binary as its `install.md` says, once the user
-  agrees. Run `excuse --version` again to confirm.
+Read the `excuse` skill before any step that touches `excuse`: installing or removing the
+binary, setting it up in the project or taking it out (the excuse file, the coverage tool,
+`coverage_command`), its hooks, its check among the stir checks. When it is not among your
+skills, read it from the `skills/excuse/` directory of the `excuse-cli` repository
+(https://github.com/lud/excuse-cli/tree/main/skills/excuse), and tell the user they can
+install it with `npx skills add lud/excuse-cli`.
+
+Setting `excuse` up needs the `excuse` binary on the `PATH` (`excuse --version`). When the
+command is not found, install it as the skill's `install.md` says, once the user agrees.
+Run `excuse --version` again to confirm.
 
 ## 3. Protected paths
 
