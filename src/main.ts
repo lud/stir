@@ -13,11 +13,11 @@ import { listTests, pathspecs, runChecks, verifyAll } from "./verify.ts";
 
 const USAGE = `Usage: stirctl <command>
 
-  baseline <batch> [--branch <name>] [--protect <path>]...
-                               Run the test writer checks, commit the tests of the batch, record
-                               the baseline. On a new branch <name>, refused when it exists, or on
-                               the current branch. --protect adds a path to the protected paths
-                               of the batch, unless it is outside the repository or git ignores it.
+  baseline <batch> [--protect <path>]...
+                               Run the test writer checks, commit the tests of the batch on the
+                               current branch, record the baseline. --protect adds a path to the
+                               protected paths of the batch, unless it is outside the repository
+                               or git ignores it.
   verify [--baseline <sha>]    Check protected paths, test list and the implementer checks
   commit-round <message>       Commit the current changes
   finish <message>             Squash the batch into one commit and clear its state
@@ -38,7 +38,7 @@ Hooks (read the hook input on stdin):
 
 type Args = {
   positionals: string[];
-  values: { baseline?: string; tag?: string; branch?: string; protect?: string[]; "once-per-tree"?: boolean };
+  values: { baseline?: string; tag?: string; protect?: string[]; "once-per-tree"?: boolean };
 };
 
 const KEBAB = /^[a-z0-9][a-z0-9-]*$/;
@@ -67,17 +67,6 @@ function protectPaths(io: Io, root: string, given: string[]): { inside: string[]
   return { inside, outside, ignored };
 }
 
-function targetBranch(current: string, name: string | undefined, root: string): string {
-  if (name === undefined) {
-    if (current === "") throw new StirError("HEAD is detached: switch to a branch, or give --branch <name>");
-    return current;
-  }
-  if (!gitOk(["check-ref-format", "--branch", name], root)) {
-    throw new StirError(`--branch: ${name} is not a valid branch name for git`);
-  }
-  return name;
-}
-
 function commitBaseline(io: Io, { positionals, values }: Args): number {
   const batch = positionals[0];
   if (!batch || !KEBAB.test(batch)) {
@@ -92,13 +81,10 @@ function commitBaseline(io: Io, { positionals, values }: Args): number {
   if (!gitOk(["rev-parse", "--verify", "HEAD"], root)) {
     throw new StirError("the repository has no commit yet");
   }
-  const current = git(["branch", "--show-current"], root).trim();
-  const branch = targetBranch(current, values.branch, root);
-  if (existing !== null && (branch !== existing.branch || current !== existing.branch)) {
+  const branch = git(["branch", "--show-current"], root).trim();
+  if (branch === "") throw new StirError("HEAD is detached: switch to a branch");
+  if (existing !== null && branch !== existing.branch) {
     throw new StirError(`batch "${batch}" is in progress on ${existing.branch}: switch back to it first`);
-  }
-  if (branch !== current && gitOk(["rev-parse", "--verify", `refs/heads/${branch}`], root)) {
-    throw new StirError(`--branch: ${branch} exists already: name a new branch, or switch to it to work on it`);
   }
   if (existing === null && git(["status", "--porcelain", "--", ".", ...excluding(LOCAL_CONFIG_PATH, root)], root).trim() === "") {
     throw new StirError("nothing to commit: write the tests first");
@@ -108,7 +94,6 @@ function commitBaseline(io: Io, { positionals, values }: Args): number {
     print(io, `FAILED\n\n${problems.join("\n\n")}\n\nNothing was committed: fix it, then run \`stirctl baseline ${batch}\` again.`);
     return 1;
   }
-  if (branch !== current) git(["switch", "-q", "-c", branch], root);
   const { inside, outside, ignored } = protectPaths(io, root, values.protect ?? []);
   const protect = [...new Set([...(existing?.protect ?? []), ...inside])];
   const base = existing?.base ?? git(["rev-parse", "HEAD"], root).trim();
@@ -259,7 +244,7 @@ function status(io: Io): void {
 type Command = { options?: ParseArgsOptionsConfig; run: (io: Io, args: Args) => number | void | Promise<void> };
 
 const COMMANDS: Record<string, Command> = {
-  baseline: { options: { branch: { type: "string" }, protect: { type: "string", multiple: true } }, run: commitBaseline },
+  baseline: { options: { protect: { type: "string", multiple: true } }, run: commitBaseline },
   verify: { options: { baseline: { type: "string" } }, run: verify },
   "commit-round": { run: commitRound },
   finish: { run: finish },

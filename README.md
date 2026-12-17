@@ -128,9 +128,11 @@ starts where this one ended.
 
 Stir drives git during the run, so start from a clean working tree. Unless you
 are already on a branch for the feature, stir creates one, named
-`stir/<name>`, or following your project's branch naming rules. It commits as
-it works and leaves one commit per batch: the tests, the code, and the parts it
-built recorded in your spec. The test list stays in `.stir/`, out of git.
+`stir/<name>`, or following your project's branch naming rules. The branch
+starts with your specs as decided with stir, committed before any code. Then
+stir commits as it works and leaves one commit per batch: the tests, the code,
+and the parts it built recorded in your spec. The test list stays in `.stir/`,
+out of git.
 
 ## Coverage with excuse
 

@@ -29,8 +29,9 @@ reviewers' findings are worth. Keep your context for judging: read what the agen
 produce, do not write it for them.
 
 `stirctl` does the mechanical steps (commits, baseline, checks). Commits go through it,
-never through `git commit` unless explicitly asked by the user. It is
-`${CLAUDE_PLUGIN_ROOT}/bin/stirctl`: call it by that path, it is not always on the `PATH`.
+never through `git commit`, except the commit of the specs (section 3), or when the user
+asks. It is `${CLAUDE_PLUGIN_ROOT}/bin/stirctl`: call it by that path, it is not always on
+the `PATH`.
 The project configures stir in `.claude/stir.json`, or in `.claude/stir.local.json`
 when that file exists. Its configuration now:
 
@@ -112,12 +113,10 @@ rules, it is `stir/<name>`, where `<name>` is the name of the spec's file withou
 extension, or the branch name its tracker gives the issue, or the feature in kebab-case.
 
 - a branch whose scope is the feature you implement, or a broader one: stay on it;
-- the default branch (`main`, `master`): you will create the branch with `--branch
-  <branch>` on the first `stirctl baseline`, `<branch>` being its whole name, any prefix
-  included: `stirctl` adds none. Each run gets a new branch, and `stirctl` refuses one that
-  exists: when the name is taken, add the part the run builds, or a number
-  (`stir/signals-2`). A taken branch not merged into the default branch may hold an earlier
-  run of the spec: ask the user whether to work on it instead;
+- the default branch (`main`, `master`): name a new branch, which you create before the
+  first test writer (section 3, "The specs"). Each run gets a new branch: when the name is
+  taken, add the part the run builds, or a number (`stir/signals-2`). A taken branch not merged into the default branch may hold an
+  earlier run of the spec: ask the user whether to work on it instead;
 - any other branch: ask the user. They may say to go on anyway: then stay on it.
 
 ## 2. The spec and the test list
@@ -181,7 +180,7 @@ follow them.
 **The list only.** When the user asks for the list only, skip the batches: write the list
 (`test-list.md`) without batch headings, give its summary, and stop. A later `/stir:stir`
 finds it and chooses the batches; the decisions written into a spec of the user stay
-uncommitted until stir commits them with the tests of the first batch.
+uncommitted, and that run commits them on its branch (section 3, "The specs").
 
 ## 3. Batches
 
@@ -262,6 +261,26 @@ The list stays editable while the batches run: a change of behaviour goes to the
 rewording does not. Any change to the tests is followed by `stirctl baseline <batch>`
 before an implementer works again (section 4.2).
 
+### The specs
+
+Before the first test writer of the session, unless it resumes a batch in progress: when
+section 1 named a new branch, create it, `git switch -c <branch>`. Then commit the specs on
+the branch, so that it starts with what was decided, before any code. `git status` shows
+them: since section 1, the working tree holds the work on the specs, and the changes the
+user put into the work. Commit every spec written or changed, by the user or by you: the
+spec of the run with its decisions, and any new spec, for a part left to a later run or for
+work found along the way. The specs in the directory of the test lists stay out: git
+ignores it. Leave out the files that are not specs:
+
+```
+git add <the specs>
+git commit -m "docs(<name>): <what was decided>"
+```
+
+No spec changed since its last commit: nothing to commit. The specs changed during a
+batch, or before resuming one in progress (a decision, a note, a box ticked, a spec written
+for later), go into the commits of the batch.
+
 ## 4. Each batch
 
 ### 4.1 The test writer
@@ -306,10 +325,10 @@ The test writer hands back one of:
 ### 4.2 Commit the tests
 
 ```
-stirctl baseline <batch> [--branch <branch>]
+stirctl baseline <batch>
 ```
 
-`--branch` on the first batch only, when you create the branch (section 1).
+It commits on the current branch, the branch of the run (section 1).
 
 The first `stirctl baseline` of a batch commits every uncommitted change of the working tree
 with the tests: since section 1, that is only the work of the batch. It first runs the test
