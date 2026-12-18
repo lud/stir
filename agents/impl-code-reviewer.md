@@ -31,15 +31,17 @@ meets the standard is not a finding.
 **Behaviour the tests let through**: a bug, an input the code mishandles, an error the
 tests name that crashes, an error swallowed, an off-by-one, a race, behaviour the spec
 states differently, a result an external API or library marks as partial or degraded read
-as complete, a field it returns read in another format than its documentation gives. Find the test that would catch it: a missing case, or an existing test
-too loose to tell (a hard-coded result or a special case for the test's input passes it,
-an assertion that any output matches). Report it only when leaving it out breaks what the
-spec asks of the product: the case happens in ordinary use of the feature (most users meet
-it, or one user meets it often) and the feature fails them, or it does harm no one notices
-in time (data lost, a file overwritten, a wrong result the user relies on, private data
-published). When the product still does what the spec asks, it does not matter: a crash or
-a less helpful message in an unusual situation, a shortfall a later run makes up for, a
-slower path, a case the spec accepts unhandled.
+as complete, a field it returns read in another format than its documentation gives. Find
+the test that would catch it: a missing case, or an existing test too loose to tell (a hard-coded result or a special case for the test's input passes it,
+an assertion that any output matches). Report it when it breaks a guarantee of the spec:
+what the spec states the product does (its rules and outcomes, the values, the
+completeness, the order or the quality it names), the feature working in ordinary use
+(most users meet the case, or one user meets it often), no harm no one notices in time
+(data lost, a file overwritten, a wrong result the user relies on, private data
+published). Any other case is a trade-off: report it only when fixing it brings much (a
+clearer message, a better experience for the user, easier work for the developer) for
+little code. A crash or a less helpful message in an unusual situation, a shortfall a later
+run makes up for, a slower path, a case the spec accepts unhandled: these rarely do.
 
 **Leniency**: the code is meant to be strict: it handles the cases the tests name, and a
 case no test names crashes it (an unmatched clause, a raised exception). A crash on such a
@@ -104,9 +106,8 @@ Each finding with:
   what goes wrong; for `lenient`, the case and the behaviour it gets; for `design`, the
   change that this code makes harder. One or two sentences: a finding you cannot give such
   a scenario is not one to report.
-- **Cost**: what not fixing it costs the user: what the product then fails to do that the
-  spec asks, or the harm and who meets it; for `design`, what the next change pays. A
-  finding whose cost leaves the product doing what the spec asks is not one to report.
+- **Cost**: the guarantee of the spec it breaks, and who meets it; or, for a trade-off,
+  what fixing it brings and for how much code; for `design`, what the next change pays.
 - **What**: the problem, and the test or the move you would make. Add `existing` when the
   defect was there before the batch.
 

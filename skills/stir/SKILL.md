@@ -63,24 +63,31 @@ answer, talk with them as usual until every decision is taken, then go on.
 ### Minimal first
 
 Every case handled costs a test, the code that passes it, and the reading and changing of
-that code afterwards. A case earns that cost only when leaving it out breaks what the spec
-asks of the product:
+that code afterwards. Weigh each case against the guarantees of the spec.
 
-- users meet it in ordinary use of the feature (most users meet it, or one user meets it
-  often), and the feature fails them;
-- or it does harm no one notices in time: data lost, a file overwritten, a wrong result
-  the user relies on, private data published.
+The guarantees are not negotiable: a case that breaks one is handled, whatever its code
+costs. They are:
 
-When the product still does what the spec asks without it, the case is not worth its code:
-a crash or a less helpful message in an unusual situation, a shortfall a later run makes up
-for (the next sync fetches what this one missed), a path slower than it could be. Nor is
-an optimisation, a cache, a fallback or a retry the spec does not ask for: the simplest
-thing that does what the spec asks comes first, the optimisation when a spec asks for it.
+- what the spec states the product does: its rules and outcomes, and the values, the
+  completeness, the order or the quality it names;
+- the feature working in ordinary use: a case most users meet, or one user meets often,
+  does not fail them;
+- no harm no one notices in time: no data lost, no file overwritten, no wrong result the
+  user relies on, no private data published.
 
-When you ask the user about a case, recommend the option with the least code that leaves
-the product doing what the spec asks ("use it as it is", "let it crash"), and offer
-handling it with what not handling it costs the user. A case the user accepts unhandled
-goes into the spec in one line, so that no reviewer raises it again.
+The rest is a trade-off: what handling the case brings (a clearer message, a better
+experience for the user, easier work for the developer, a nice to have) against the code it
+costs. Handle it when it brings much for little code; leave it out when the code costs more
+than it brings. A crash or a vague message in an unusual situation, a shortfall a later run
+makes up for (the next sync fetches what this one missed), a path slower than it could be,
+usually cost more than they bring. An optimisation, a cache, a fallback or a retry the spec
+does not ask for is not built: the simplest thing that keeps the guarantees comes first,
+the optimisation when a spec asks for it.
+
+When you ask the user about a case, recommend the option with the least code that keeps
+the guarantees ("use it as it is", "let it crash"), and offer handling it with what it
+brings and what it costs. A case the user accepts unhandled goes into the spec in one line,
+so that no reviewer raises it again.
 
 ### Strict code
 
@@ -109,13 +116,13 @@ reviewer always finds something, so your bar ends the review, not the reviewer.
 
 ### Judging findings
 
-Each finding comes with a scenario, what someone does and what goes wrong, and its cost,
-what not fixing it costs the user. Judge it as the reviewer wrote it, against what happens
-without it: the case it names crashes loudly (strict code). Accept it only when that cost
-breaks what the spec asks of the product ("Minimal first"). A product that still does what
-the spec asks is no reason to accept; nor is a case the spec accepts unhandled, nor a member
-of a kind the list already branches on. Behaviour
-the work does not change (another command, code that already works) is out of scope:
+Each finding comes with a scenario, what someone does and what goes wrong, and its cost:
+the guarantee of the spec it breaks, or for a trade-off, what fixing it brings and for how
+much code. Judge it as the reviewer wrote it, against what happens without it: the case it
+names crashes loudly (strict code). Accept it when it breaks a guarantee ("Minimal first");
+a trade-off only when it brings much for little code. A case the spec accepts unhandled is
+no reason to accept, nor a member of a kind the list already branches on. Behaviour the
+work does not change (another command, code that already works) is out of scope:
 reject it, and list it to the user as out of scope, not as a question. Do not look for
 another use where a flaw would matter. Reject the others too, with a one-line reason for
 the report. A spec gap goes to the user.

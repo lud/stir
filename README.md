@@ -22,12 +22,13 @@ implementer cannot change the tests, so it cannot make its job easier by
 weakening them.
 
 Stir decides for each edge case whether it deserves a test. A case gets a test
-only when leaving it out breaks what the spec asks of the product: users meet
-it in ordinary use, or getting it wrong does harm nobody notices, such as lost
-data or a wrong result the user relies on. A case the product works without, an
-optimisation or a fallback nobody asked for, costs code and gets none. The
-implementer writes the code so that it crashes on every other case, instead of
-doing something nobody specified.
+when leaving it out would break a guarantee of the spec: what the spec states
+the product does, the feature working in ordinary use, and no harm nobody
+notices, such as lost data or a wrong result the user relies on. Every other
+case is a trade-off: it gets a test when it brings much, to the user or the
+developer, for little code. An optimisation or a fallback nobody asked for gets
+none. The implementer writes the code so that it crashes on every other case,
+instead of doing something nobody specified.
 
 ## How it works
 

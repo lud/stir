@@ -85,13 +85,14 @@ it to the user with the list.
   complete.
 - **Every rule of the spec**, once, with the order of things when the spec states one.
 - **The edges worth a branch.** Think through the edges of each rule: boundaries, empty and
-  missing inputs, combinations of conditions, failures the spec does not name. Keep one
-  only when leaving it out breaks what the spec asks of the product (`SKILL.md`, "Minimal
-  first"): users meet it in ordinary use of the feature (most users meet it, or one user
-  meets it often) and the feature fails them, or it does harm no one notices in time (data
-  lost, a file overwritten, a wrong result the user relies on, private data published).
-  Leave out the others, and the cases the spec accepts unhandled (see "Strict code"
-  below).
+  missing inputs, combinations of conditions, failures the spec does not name. Weigh each
+  as `SKILL.md` says ("Minimal first"). Keep one that breaks a guarantee of the spec: what
+  the spec states the product does, the feature working in ordinary use (most users meet
+  the case, or one user meets it often), no harm no one notices in time (data lost, a file
+  overwritten, a wrong result the user relies on, private data published). Keep one
+  that is a trade-off only when handling it brings much (a clearer message, a better
+  experience, easier work for the developer) for little code. Leave out the others, and the
+  cases the spec accepts unhandled (see "Strict code" below).
 - **What the source answers.** When an action reads from an external API or a library, its
   documentation says what can come back, not the spec. The leaves use the format it gives
   for each field and header the code reads; a value it documents as ordinary (a field that
