@@ -30,7 +30,8 @@ meets the standard is not a finding.
 
 **Behaviour the tests let through**: a bug, an input the code mishandles, an error the
 tests name that crashes, an error swallowed, an off-by-one, a race, behaviour the spec
-states differently. Find the test that would catch it: a missing case, or an existing test
+states differently, a result an external API or library marks as partial or degraded read
+as complete, a field it returns read in another format than its documentation gives. Find the test that would catch it: a missing case, or an existing test
 too loose to tell (a hard-coded result or a special case for the test's input passes it,
 an assertion that any output matches). Report it when the case happens in ordinary use of
 the feature (most users meet it, or one user meets it often), or getting it wrong is silent

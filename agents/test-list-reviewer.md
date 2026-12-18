@@ -29,6 +29,13 @@ Look for:
   empty or missing input, a combination of conditions, a failure) that matters by the
   measure above. A member of a kind the list already branches on is not a gap: the kind
   covers it.
+- **The source's answers**: when the spec wraps an external API or a library, what it can
+  answer that the spec does not say: a result it marks as partial or degraded
+  (`incomplete_results`, a truncation flag, a cursor to a next page) that no leaf covers, a
+  field the leaves read in another format than its documentation gives, a behaviour of the
+  library (an error it swallows, a retry, a normalisation) that changes an outcome. Read
+  its documentation or its source in the project's dependencies when they are there. A
+  partial result the spec gives no behaviour is a `spec` finding.
 - **Branches that change nothing**: branches whose outcomes are the same, or members listed
   where one kind would do; a leaf that fans out ("for each …"); the same branches copied
   under several actions, where one copy already differs from another. Propose the merged

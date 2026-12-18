@@ -90,6 +90,15 @@ it to the user with the list.
   often), or when getting it wrong is silent or destructive (data lost, a file
   overwritten, a wrong result with no error, private data published). Leave out the others
   (see "Strict code" below).
+- **What the source answers.** When an action reads from an external API or a library, its
+  documentation says what can come back, not the spec. The leaves use the format it gives
+  for each field and header the code reads; a value it documents as ordinary (a field that
+  may be null) is a branch. A result the source marks as partial or degraded
+  (`incomplete_results`, a truncation flag, a cursor to a next page) is a branch: read as
+  complete, it is a wrong result with no error. What the library does on its own (an error
+  it swallows, a retry, a value it normalises) is a branch when it changes the outcome. Each
+  outcome is handled or an error the user sees, as the spec decides: never a default that
+  passes for a real answer.
 - **Concrete where the spec is**: a value, a message, a path the spec gives is in the leaf.
   Where the spec leaves it open, the leaf stays open too ("a message saying it is
   offline").

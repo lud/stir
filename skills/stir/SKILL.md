@@ -157,10 +157,18 @@ they decide where each piece of logic lives, and so under which action a leaf go
 adapter that parses a payload, or the feature that uses it). Note their names: the test
 writer and the implementer get them too.
 
+When the spec wraps an external API or a library, read its documentation too, and its
+source when the documentation is thin: the spec says what the user expects of it, the
+documentation what it does. Note the format of every field and header the code will read,
+the fields that say a result is partial or degraded (`incomplete_results`, a truncation
+flag, a cursor to a next page), and what the library does on its own (errors it swallows,
+retries, normalisation). They become branches of the list (`test-list.md`, "What the source
+answers").
+
 Look for the questions the spec leaves open that the tests depend on: an outcome it does
-not state, a value it does not choose, a failure with no behaviour, two rules that
-disagree, the source of a fixture to record (`test-list.md`, "Fixtures"), the parts the
-spec itself leaves open. Ask them now, all of them: the user may have the answers. Discuss
+not state, a value it does not choose, a failure with no behaviour, a partial result the
+source can return with no behaviour, two rules that disagree, the source of a fixture to
+record (`test-list.md`, "Fixtures"), the parts the spec itself leaves open. Ask them now, all of them: the user may have the answers. Discuss
 them as long as the user wants; each ends either settled, its decision in the spec, or with
 the user agreeing to leave its part for a later run. Go on to the list only when every
 question has ended one way or the other.
