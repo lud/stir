@@ -86,26 +86,29 @@ it to the user with the list.
 - **Every rule of the spec**, once, with the order of things when the spec states one.
 - **The edges worth a branch.** Think through the edges of each rule: boundaries, empty and
   missing inputs, combinations of conditions, failures the spec does not name. Keep one
-  when it happens in ordinary use of the feature (most users meet it, or one user meets it
-  often), or when getting it wrong is silent or destructive (data lost, a file
-  overwritten, a wrong result with no error, private data published). Leave out the others
-  (see "Strict code" below).
+  only when leaving it out breaks what the spec asks of the product (`SKILL.md`, "Minimal
+  first"): users meet it in ordinary use of the feature (most users meet it, or one user
+  meets it often) and the feature fails them, or it does harm no one notices in time (data
+  lost, a file overwritten, a wrong result the user relies on, private data published).
+  Leave out the others, and the cases the spec accepts unhandled (see "Strict code"
+  below).
 - **What the source answers.** When an action reads from an external API or a library, its
   documentation says what can come back, not the spec. The leaves use the format it gives
   for each field and header the code reads; a value it documents as ordinary (a field that
   may be null) is a branch. A result the source marks as partial or degraded
-  (`incomplete_results`, a truncation flag, a cursor to a next page) is a branch: read as
-  complete, it is a wrong result with no error. What the library does on its own (an error
-  it swallows, a retry, a value it normalises) is a branch when it changes the outcome. Each
-  outcome is handled or an error the user sees, as the spec decides: never a default that
-  passes for a real answer.
+  (`incomplete_results`, a truncation flag, a cursor to a next page) is a branch, handled or
+  an error the user sees, unless the spec accepts it as it is (a later run makes up for
+  it): read as complete with no decision, it is a wrong result nobody chose. What the
+  library does on its own (an error it swallows, a retry, a value it normalises) is a branch
+  when it changes the outcome. A field the code reads never gets a default that passes for
+  a real answer.
 - **Concrete where the spec is**: a value, a message, a path the spec gives is in the leaf.
   Where the spec leaves it open, the leaf stays open too ("a message saying it is
   offline").
 - **Outcomes, not structure**: the leaves say what the actions the spec names do, not how
   the code is built. A spec about a low-level piece may have its functions as actions.
-- **Nothing the spec does not ask for**, and nothing about behaviour the work does not
-  change. A question the spec leaves open that a leaf depends on goes to the user: ask,
+- **Nothing the spec does not ask for**: no optimisation, cache, fallback or retry it does
+  not name, and nothing about behaviour the work does not change. A question the spec leaves open that a leaf depends on goes to the user: ask,
   and write the answer into the leaf and into the spec once they decide. When the user
   leaves it open and the leaf cannot be written without it, its part leaves the list
   (`SKILL.md`, "The scope is fixed with the list").

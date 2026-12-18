@@ -33,10 +33,13 @@ tests name that crashes, an error swallowed, an off-by-one, a race, behaviour th
 states differently, a result an external API or library marks as partial or degraded read
 as complete, a field it returns read in another format than its documentation gives. Find the test that would catch it: a missing case, or an existing test
 too loose to tell (a hard-coded result or a special case for the test's input passes it,
-an assertion that any output matches). Report it when the case happens in ordinary use of
-the feature (most users meet it, or one user meets it often), or getting it wrong is silent
-or destructive (data lost, a file overwritten, a wrong result with no error, private data
-published). A crash or a less helpful message in an unusual situation does not matter.
+an assertion that any output matches). Report it only when leaving it out breaks what the
+spec asks of the product: the case happens in ordinary use of the feature (most users meet
+it, or one user meets it often) and the feature fails them, or it does harm no one notices
+in time (data lost, a file overwritten, a wrong result the user relies on, private data
+published). When the product still does what the spec asks, it does not matter: a crash or
+a less helpful message in an unusual situation, a shortfall a later run makes up for, a
+slower path, a case the spec accepts unhandled.
 
 **Leniency**: the code is meant to be strict: it handles the cases the tests name, and a
 case no test names crashes it (an unmatched clause, a raised exception). A crash on such a
@@ -51,6 +54,7 @@ names a behaviour nobody chose. Target: the code, with the strict form.
 - A new conditional bolted onto an unrelated flow, or the same conditional repeated on the
   same shape: a missing helper, model or dispatcher.
 - Code no test needs, dead code, shims.
+- An optimisation, a cache, a fallback or a retry that no test and no spec asks for.
 - A helper that hides what the caller gets: named after an action, it returns a value
   derived from the action's result (`run_sync` returning the delay before the next run),
   so the action reads as a byproduct of computing that value. When the caller is its only
@@ -67,7 +71,8 @@ names a behaviour nobody chose. Target: the code, with the strict form.
 - A new dependency where the standard library or an existing one would do.
 
 **Security and performance**: untrusted input used unchecked, secrets in code or logs,
-unbounded loops or fetches, work repeated per item that could be done once. When a test can
+unbounded loops or fetches, work repeated per item that could be done once, when the
+ordinary use of the feature would feel it. When a test can
 show it, report the test; otherwise report it on the code.
 
 ## Before you report
@@ -99,6 +104,9 @@ Each finding with:
   what goes wrong; for `lenient`, the case and the behaviour it gets; for `design`, the
   change that this code makes harder. One or two sentences: a finding you cannot give such
   a scenario is not one to report.
+- **Cost**: what not fixing it costs the user: what the product then fails to do that the
+  spec asks, or the harm and who meets it; for `design`, what the next change pays. A
+  finding whose cost leaves the product doing what the spec asks is not one to report.
 - **What**: the problem, and the test or the move you would make. Add `existing` when the
   defect was there before the batch.
 

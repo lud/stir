@@ -60,6 +60,28 @@ agent meet, an agent that is stuck, and after each batch when the user asked so.
 first question of a spec gap or of the batches with the AskUserQuestion tool. Once they
 answer, talk with them as usual until every decision is taken, then go on.
 
+### Minimal first
+
+Every case handled costs a test, the code that passes it, and the reading and changing of
+that code afterwards. A case earns that cost only when leaving it out breaks what the spec
+asks of the product:
+
+- users meet it in ordinary use of the feature (most users meet it, or one user meets it
+  often), and the feature fails them;
+- or it does harm no one notices in time: data lost, a file overwritten, a wrong result
+  the user relies on, private data published.
+
+When the product still does what the spec asks without it, the case is not worth its code:
+a crash or a less helpful message in an unusual situation, a shortfall a later run makes up
+for (the next sync fetches what this one missed), a path slower than it could be. Nor is
+an optimisation, a cache, a fallback or a retry the spec does not ask for: the simplest
+thing that does what the spec asks comes first, the optimisation when a spec asks for it.
+
+When you ask the user about a case, recommend the option with the least code that leaves
+the product doing what the spec asks ("use it as it is", "let it crash"), and offer
+handling it with what not handling it costs the user. A case the user accepts unhandled
+goes into the spec in one line, so that no reviewer raises it again.
+
 ### Strict code
 
 The implementer handles the cases the tests name, and a case no test names crashes the
@@ -87,13 +109,12 @@ reviewer always finds something, so your bar ends the review, not the reviewer.
 
 ### Judging findings
 
-Each finding comes with a scenario: what someone does, and what goes wrong. Judge it as
-the reviewer wrote it, against what happens without it: the case it names crashes loudly
-(strict code). Accept it only when that is not acceptable: the scenario happens in
-ordinary use of the feature (most users meet it, or one user meets it often), or the
-failure is silent or destructive (data lost, a file overwritten, a wrong result with no
-error, private data published). A crash or a less helpful message in an unusual situation
-is no reason to accept; nor is a member of a kind the list already branches on. Behaviour
+Each finding comes with a scenario, what someone does and what goes wrong, and its cost,
+what not fixing it costs the user. Judge it as the reviewer wrote it, against what happens
+without it: the case it names crashes loudly (strict code). Accept it only when that cost
+breaks what the spec asks of the product ("Minimal first"). A product that still does what
+the spec asks is no reason to accept; nor is a case the spec accepts unhandled, nor a member
+of a kind the list already branches on. Behaviour
 the work does not change (another command, code that already works) is out of scope:
 reject it, and list it to the user as out of scope, not as a question. Do not look for
 another use where a flaw would matter. Reject the others too, with a one-line reason for
@@ -168,10 +189,13 @@ answers").
 Look for the questions the spec leaves open that the tests depend on: an outcome it does
 not state, a value it does not choose, a failure with no behaviour, a partial result the
 source can return with no behaviour, two rules that disagree, the source of a fixture to
-record (`test-list.md`, "Fixtures"), the parts the spec itself leaves open. Ask them now, all of them: the user may have the answers. Discuss
-them as long as the user wants; each ends either settled, its decision in the spec, or with
-the user agreeing to leave its part for a later run. Go on to the list only when every
-question has ended one way or the other.
+record (`test-list.md`, "Fixtures"), the parts the spec itself leaves open. Add a question
+for each part that costs code with no need the spec states (an optimisation, a fallback, a
+branch for a rare case): whether to drop it. Ask them now, all of them, each with the
+option you recommend ("Minimal first"): the user may have the answers. Discuss them as long
+as the user wants; each ends either settled, its decision in the spec, or with the user
+agreeing to leave its part for a later run. Go on to the list only when every question has
+ended one way or the other.
 
 **Build what is defined.** Then sort the parts of the spec. A part is defined when its
 leaves can be written from the spec as it stands, with no decision pending, its own or one

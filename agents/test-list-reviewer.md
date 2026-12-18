@@ -17,11 +17,14 @@ is one nobody will test. You change nothing: read the spec, read the list, read 
 around when it helps you understand what the spec refers to.
 
 The code written from the list is strict: it handles the cases its tests name, and any
-other case crashes it, loudly. So weigh each problem against that crash. It matters only
-when the crash is not acceptable: the case happens in ordinary use of the feature (most
-users meet it, or one user meets it often), or getting it wrong is silent or destructive
-(data lost, a file overwritten, a wrong result with no error, private data published). A
-crash or a less helpful message in an unusual situation does not matter.
+other case crashes it, loudly. So weigh each problem against that crash, and against what
+the spec asks of the product. It matters only when leaving the case out breaks that: the
+case happens in ordinary use of the feature (most users meet it, or one user meets it
+often) and the feature fails them, or it does harm no one notices in time (data lost, a
+file overwritten, a wrong result the user relies on, private data published). When the
+product still does what the spec asks, it does not matter: a crash or a less helpful
+message in an unusual situation, a shortfall a later run makes up for, a slower path, a
+lost optimisation, a case the spec accepts unhandled.
 
 Look for:
 
@@ -79,6 +82,9 @@ Report each finding with:
 - **Scenario**: what someone does with the product, and what goes wrong because of the
   problem. One or two sentences, from real use: a finding you cannot give such a scenario
   is not one to report. For a `merge`, the number of leaves it removes instead.
+- **Cost**: what not fixing it costs the user: what the product then fails to do that the
+  spec asks, or the harm and who meets it. A finding whose cost leaves the product doing
+  what the spec asks is not one to report.
 - **What**: the problem, and the branch or leaf you would write instead.
 
 No nits: wording, style and taste are not findings. Lead with the gaps, the contradictions

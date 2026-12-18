@@ -85,6 +85,8 @@ Each finding with:
 and fails on the real source. For `extra`: the tests to
   remove, and the leaf they repeat. One or two sentences: a finding you cannot give such a
   scenario is not one to report.
+- **Cost**: what not fixing it costs: the wrong code it lets through and what the user then
+  meets, the runs it breaks or slows, the tests every change must keep up.
 - **What**: the problem, and what you would do instead. Add `existing` when the problem was
   there before the batch.
 
