@@ -174,7 +174,15 @@ In Elixir:
 
 - `mix compile --warnings-as-errors`: always one of the checks, whatever the project does
   in its CI, as its own check, before the static analysis. Except with `mix libdev.check`
-  (below), which compiles first and fails on the warnings of the code and the tests.
+  (below), which compiles first and fails on the warnings of the code and the test
+  support code.
+- `mix test --exclude test --include __none__ --warnings-as-errors`, in a project without
+  `mix libdev.check`: loads the test files without running them and fails on their
+  warnings. The implementer's code can cause one (a function it marks `@deprecated`, a
+  match the type checker sees can never succeed), and a run of the tests only prints it.
+  `--exclude test` leaves out every test; `--include __none__` replaces the include
+  filters set by `test_helper.exs` or the config, which would run the tests they name.
+  Its `--warnings-as-errors` covers the test files only: the compile check stays.
 - `mix format --check-formatted`.
 - `mix credo --strict`, or `mix credo` when the project's `.credo.exs` sets the level.
 - `mix deps.unlock --check-unused`: no dependency left in `mix.lock` that `mix.exs` no
@@ -245,8 +253,11 @@ file, a construct the linter rejects.
   - In Elixir, recommend these two checks, in this order:
     - `MIX_ENV=test mix compile --warnings-as-errors`: compiles `lib` and the test support
       paths of the test environment;
-    - `mix test --exclude test --warnings-as-errors`: loads the test files without
-      running them; its `--warnings-as-errors` covers the test files only.
+    - `mix test --exclude test --include __none__ --warnings-as-errors`: loads the test
+      files without running them; its `--warnings-as-errors` covers the test files only.
+      `--include __none__` replaces the include filters set by `test_helper.exs` or the
+      config, which would run the tests they name: they fail, the code not being written
+      yet.
   - In TypeScript, recommend the type checker of the implementer checks, `npx tsc
     --noEmit`, when its configuration includes the test files: a type error in a test is
     one the implementer cannot fix, and the test runner does not report it. When the
@@ -353,12 +364,13 @@ An Elixir project:
   "implementerChecks": [
     {"name": "tests and coverage", "run": "excuse check --run-coverage"},
     {"name": "compiler warnings", "run": "mix compile --warnings-as-errors"},
+    {"name": "compiler warnings: test files", "run": "mix test --exclude test --include __none__ --warnings-as-errors"},
     {"name": "format", "run": "mix format --check-formatted"},
     {"name": "lint: credo strict", "run": "mix credo --strict"}
   ],
   "testWriterChecks": [
     {"name": "compiler warnings: code, stubs and test support", "run": "MIX_ENV=test mix compile --warnings-as-errors"},
-    {"name": "compiler warnings: test files", "run": "mix test --exclude test --warnings-as-errors"},
+    {"name": "compiler warnings: test files", "run": "mix test --exclude test --include __none__ --warnings-as-errors"},
     {"name": "format", "run": "mix format --check-formatted"},
     {"name": "lint: credo strict", "run": "mix credo --strict"}
   ]

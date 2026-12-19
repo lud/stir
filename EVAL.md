@@ -666,6 +666,12 @@ tests are still in the copy's history (`a69286a`).
   Not in the implementer checks with `mix libdev.check` (2026-12-19, from the setup of
   another project): libdev compiles first and its warnings checks fail on the warnings,
   the separate check only repeats them.
+  `--include __none__` on the test files check, and that check among the implementer
+  checks of a project without `mix libdev.check` (2026-12-20): an `include` filter set by
+  `test_helper.exs` or the config wins over `--exclude test` and runs the tests it names;
+  an `--include` on the command line replaces it. The implementer's code can cause a
+  warning in a test file (a `@deprecated` function, a match the type checker sees can
+  never succeed), which the tests' run only prints.
 - **`effort: high` on the test list reviewer and the test code reviewer** (2026-12-06).
   Tried `medium` first (`988056a`): replay 1 shows it misses gaps high finds every time,
   for a few minutes saved per run. Set explicitly, so the reviewers no longer depend on the
