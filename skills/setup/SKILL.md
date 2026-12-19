@@ -173,7 +173,8 @@ otherwise prints what the implementer must fix.
 In Elixir:
 
 - `mix compile --warnings-as-errors`: always one of the checks, whatever the project does
-  in its CI, as its own check, before the static analysis.
+  in its CI, as its own check, before the static analysis. Except with `mix libdev.check`
+  (below), which compiles first and fails on the warnings of the code and the tests.
 - `mix format --check-formatted`.
 - `mix credo --strict`, or `mix credo` when the project's `.credo.exs` sets the level.
 - `mix deps.unlock --check-unused`: no dependency left in `mix.lock` that `mix.exs` no

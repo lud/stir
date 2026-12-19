@@ -663,6 +663,9 @@ tests are still in the copy's history (`a69286a`).
   --warnings-as-errors` the test files only; together they catch every warning the
   implementer could not fix. The test writer writes stubs that compile without warnings
   (`_` on unused arguments, a warning a stub causes in a caller kept off in the stub).
+  Not in the implementer checks with `mix libdev.check` (2026-12-19, from the setup of
+  another project): libdev compiles first and its warnings checks fail on the warnings,
+  the separate check only repeats them.
 - **`effort: high` on the test list reviewer and the test code reviewer** (2026-12-06).
   Tried `medium` first (`988056a`): replay 1 shows it misses gaps high finds every time,
   for a few minutes saved per run. Set explicitly, so the reviewers no longer depend on the
