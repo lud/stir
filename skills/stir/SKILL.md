@@ -60,6 +60,35 @@ agent meet, an agent that is stuck, and after each batch when the user asked so.
 first question of a spec gap or of the batches with the AskUserQuestion tool. Once they
 answer, talk with them as usual until every decision is taken, then go on.
 
+### Asking the user
+
+The user may be running several sessions and comes to this one cold: the spec, the list
+and the code are not in their head, and the names you and the agents gave to its parts
+mean nothing to them. Write each question so that they answer it from what you write
+alone, without opening the spec. Be terse: every fact they need to choose, in short plain
+sentences, and nothing more.
+
+- **The context**: the part of the spec in plain words, in a sentence or two: what the
+  product's user does there and what it is for. Use a term of the spec or of the code only
+  after saying what it stands for.
+- **The choice**, as the product's user would meet it: what each option lets them do, see
+  or know, and what it keeps from them; which is safer, which is faster for them. Not the
+  shape of the code: "a failing file stops the sync, or is skipped and reported at the
+  end", not which function returns the error. When the options change nothing for the
+  product's user, say so: "No functional difference: a choice of code or design."
+- **The cost in the code**, functional or not: which option is the simplest to build, and
+  which is the simplest to change later (a choice that ends up in stored data, a file
+  format or an interface other code depends on is hard to undo). Say which would run
+  faster only when the design makes it plain; when you could not tell without measuring,
+  leave speed out.
+- **Your recommendation** ("Minimal first").
+
+One decision per question. Write the context, the choice and the costs in your message,
+then ask with the AskUserQuestion tool: its question names the decision in one plain
+sentence, and each option's description says in one line what it changes for the
+product's user, or "no functional difference". A question an agent raised reaches the
+user in these words, not the agent's.
+
 ### Minimal first
 
 Every case handled costs a test, the code that passes it, and the reading and changing of
@@ -202,7 +231,7 @@ source can return with no behaviour, two rules that disagree, the source of a fi
 record (`test-list.md`, "Fixtures"), the parts the spec itself leaves open. Add a question
 for each part that costs code with no need the spec states (an optimisation, a fallback, a
 branch for a rare case): whether to drop it. Ask them now, all of them, each with the
-option you recommend ("Minimal first"): the user may have the answers. Discuss them as
+option you recommend ("Minimal first", "Asking the user"): the user may have the answers. Discuss them as
 long as the user wants; each ends either settled, its decision in the spec, or with the
 user agreeing to leave its part for a later run. Go on to the list only when every
 question has ended one way or the other.
