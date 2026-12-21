@@ -37,8 +37,9 @@ when that file exists. Its configuration now:
 
 !`${CLAUDE_PLUGIN_ROOT}/bin/stirctl config`
 
-When a check runs `excuse` (a `test-excuses.txt` file in the project), load the `excuse`
-skill: it says how the tool works and how to fix what `excuse check` reports.
+When a check runs `excuse` (a `test-excuses.txt` file in the project, or one in each
+sub-project), load the `excuse` skill: it says how the tool works and how to fix what
+`excuse check` reports.
 
 ## Rules
 
@@ -452,8 +453,9 @@ It hands back one of:
 
 - `FINISHED`: run `stirctl verify --baseline <sha>`. It must print `OK`. If not, send the
   implementer back (SendMessage to its agent ID) with the failure. Then check the code its
-  report says no test can reach, and what it changed in `test-excuses.txt` and in the
-  coverage configuration (`git diff <sha> -- test-excuses.txt coveralls.json`, ...): each
+  report says no test can reach, and what it changed in the excuse files and in the
+  coverage configuration, in every sub-project (`git diff <sha> --
+  ':(glob)**/test-excuses.txt' ':(glob)**/coveralls.json'`, ...): each
   excuse covers code that must exist and no test can reach, and no file left the coverage
   report to dodge the check. Code that is not needed: send the implementer back to remove
   it. A behaviour the code gets wrong is a test that is missing: write it (or have the

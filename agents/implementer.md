@@ -53,7 +53,10 @@ An error the tests name gets handled as they say; the others propagate.
 - Write the least code that makes the tests pass. Code that no test reaches is a problem:
   remove it. When it must exist and no test can reach it, list it in your report with the
   reason. When the project has a `test-excuses.txt`, also excuse it there: load the
-  `excuse` skill first, it says how.
+  `excuse` skill first, it says how. A project with sub-projects can have one excuse file
+  in each: excuse the code in the file of its sub-project, running `excuse` from that
+  directory, as `excuse` reads the nearest excuse file above the current directory and
+  takes the paths relative to it.
 - Git is read-only for you: `git log`, `git show`, `git diff`, `git status`, `git blame`.
   Do not commit; the orchestrator commits.
 - Run the tests as you work, as often as it helps: one test, one file, the whole suite.

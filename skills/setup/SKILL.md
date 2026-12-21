@@ -25,6 +25,25 @@ what the user agreed to. Look through the project before asking, then ask:
 - Settings with a default (the review rounds) are not questions: state them in the
   summary, the user changes them if they want.
 
+A repository can hold several sub-projects, each with its own toolchain in its own
+directory (`backend/` in Elixir, `mobile/` in SvelteKit). One configuration covers them
+all, at the root of the repository, where stir runs every command. Go through the sections
+below for each sub-project, then:
+
+- Each check starts with `cd <dir> &&`, and its name says which sub-project it covers:
+  `{"name": "backend: tests and coverage", "run": "cd backend && excuse check
+  --run-coverage"}`.
+- The protected globs start with the directory: `backend/test/**`,
+  `mobile/src/**/*.test.ts`.
+- The command listing the tests gets the `cd` too, and the commands of several
+  sub-projects make one command: `(cd mobile && npx vitest list 2>/dev/null); (cd backend
+  && ...)`.
+- Each sub-project tested with `excuse` has its own `test-excuses.txt` and its own coverage
+  check: `excuse` reads the nearest excuse file above the directory it runs in.
+- Every check runs at every handback and every user check run, whatever sub-project the
+  change touched: tell the user, with the times of the checks, when choosing the user
+  checks (section 7).
+
 The configuration now:
 
 !`${CLAUDE_PLUGIN_ROOT}/bin/stirctl config`
@@ -63,12 +82,12 @@ now looks in `.stir`). When git tracks lists there, propose to move the director
 `excuse` is optional and strongly recommended: it is the guarantee that the implementer
 adds no untested code without a real reason. Its check, `excuse check --run-coverage`,
 passes when the tests are green and every uncovered line is listed in `test-excuses.txt`
-with a reason, and the orchestrator and the reviewers judge each reason. Without it, the
+(one per sub-project) with a reason, and the orchestrator and the reviewers judge each reason. Without it, the
 check only runs the tests, and untested code gets through unless a code reviewer spots it.
 
-When the project has no `test-excuses.txt`, ask whether to set up `excuse` now (strongly
-recommended, for the guarantee above) or check the tests only, and name the coverage tool
-the setup would add.
+When the project, or one of its sub-projects, has no `test-excuses.txt`, ask whether to set
+up `excuse` there now (strongly recommended, for the guarantee above) or check the tests
+only, and name the coverage tool the setup would add.
 
 Read the `excuse` skill before any step that touches `excuse`: installing or removing the
 binary, setting it up in the project or taking it out (the excuse file, the coverage tool,
@@ -97,7 +116,7 @@ lets the implementer edit a test, and a glob too wide forbids it to write code i
   `vitest.config.ts`, `setupFilesAfterEach` in the Jest configuration). Adapt the
   extensions (`.tsx`, `.js`, `.mts`) to the project.
 
-The excuse file (`test-excuses.txt`) and the coverage configuration (`coveralls.json`,
+The excuse files (`test-excuses.txt`) and the coverage configuration (`coveralls.json`,
 the coverage section of `pyproject.toml`, ...) stay out of the protected paths, even
 though they decide whether the coverage check passes. The implementer edits them by design:
 it excuses code that must exist and no test can reach, and updates the excuses its own
@@ -138,7 +157,7 @@ otherwise prints what the implementer must fix.
 
 - Tests and coverage first: `excuse check --run-coverage` when the project has a
   `test-excuses.txt` with a `coverage_command` (the `excuse` skill sets it up), otherwise
-  the test command. Its output must show the failing tests: with `excuse`, the coverage
+  the test command. One such check for each sub-project. Its output must show the failing tests: with `excuse`, the coverage
   command writes the test results on stderr. A test command runs once and exits: `vitest
   run`, not `vitest`, which watches the files when started from a terminal; no `--watch`.
   When `excuse` is new to the project, the existing code likely has uncovered lines, and
@@ -280,7 +299,8 @@ stir as inside. It keeps out of stir's way:
   fix now (work in progress the user left) by saying so; the next change to the files runs
   the checks again.
 - It skips files unchanged since the checks passed: a turn that only answers a question
-  costs nothing once the checks passed. A check that writes files git does not ignore (a
+  costs nothing once the checks passed. A change anywhere runs every check: in a project
+  with sub-projects, a change to one also runs the checks of the others. A check that writes files git does not ignore (a
   report, a snapshot) makes the next turn run the checks again: propose to ignore them.
   The test lists' directory (`testListDir`) is left out: writing a test list does not run
   the checks, and code in that directory is not checked.
