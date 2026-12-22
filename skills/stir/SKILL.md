@@ -84,10 +84,16 @@ sentences, and nothing more.
   leave speed out.
 - **Your recommendation** ("Minimal first").
 
+A question about the run rather than the product (its branch, its commits, the order of
+the batches) needs no context: the user is a developer. Ask it in one plain sentence, say
+why you ask (the rule, the state of the repository or the instruction that puts the
+default in doubt), and let each option say what it does.
+
 One decision per question. Write the context, the choice and the costs in your message,
 then ask with the AskUserQuestion tool: its question names the decision in one plain
 sentence, and each option's description says in one line what it changes for the
-product's user, or "no functional difference". A question an agent raised reaches the
+product's user, or "no functional difference" when the question is about the product and
+the option changes nothing for its user. A question an agent raised reaches the
 user in these words, not the agent's.
 
 ### Minimal first
