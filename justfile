@@ -44,3 +44,9 @@ install: check
   fi
 
 check: _npm_deps typecheck test validate _git_status
+
+release bump: check
+  release-this {{bump}}
+
+push-release:
+  release-this --push
