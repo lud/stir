@@ -19,7 +19,6 @@ type HookInput = {
   agent_type?: string;
   tool_name?: string;
   tool_input?: { message?: unknown; subagent_type?: unknown };
-  last_assistant_message?: unknown;
   cwd?: string;
   [key: string]: unknown;
 };
@@ -99,9 +98,28 @@ export async function log(io: Io, tag: string): Promise<void> {
   logHook(hookCwd(input, io), { tag, env: environment(), input });
 }
 
+function expectStop(cwd: string, input: HookInput): void {
+  writeCounter(cwd, input.agent_id ?? "unknown", "handed-back", 1);
+}
+
+function stopExpected(cwd: string, input: HookInput): boolean {
+  const agentId = input.agent_id ?? "unknown";
+  if (readCounter(cwd, agentId, "handed-back") === 0) return false;
+  writeCounter(cwd, agentId, "handed-back", 0);
+  return true;
+}
+
 function handedBack(cwd: string, input: HookInput): void {
   const agentId = input.agent_id ?? "unknown";
   for (const counter of ["blocks", "blocked-refusals", "stops"]) writeCounter(cwd, agentId, counter, 0);
+  expectStop(cwd, input);
+}
+
+// An error thrown by a hook exits with 2, which Claude Code takes as a refusal.
+function ignoringErrors(action: () => void): void {
+  try {
+    action();
+  } catch {}
 }
 
 function blockedGate(io: Io, cwd: string, input: HookInput, decide: Decide): void {
@@ -121,6 +139,7 @@ function blockedGate(io: Io, cwd: string, input: HookInput, decide: Decide): voi
     const agentId = input.agent_id ?? "unknown";
     const refusals = readCounter(cwd, agentId, "blocked-refusals") + 1;
     if (refusals > MAX_BLOCKED_REFUSALS) {
+      expectStop(cwd, input);
       decide("allowed: BLOCKED with the tests changed, refusal limit reached", problems.join("\n\n"));
       io.stdout.write(
         JSON.stringify({
@@ -141,6 +160,7 @@ function blockedGate(io: Io, cwd: string, input: HookInput, decide: Decide): voi
         "\n\nRestore them, then hand back again. Describe in the report the change to the tests you think is needed.",
     );
   } catch (error) {
+    ignoringErrors(() => expectStop(cwd, input));
     decide("allowed: BLOCKED, check error", String(error));
   }
 }
@@ -154,6 +174,7 @@ function refuseFinished(io: Io, cwd: string, input: HookInput, decide: Decide, p
   }
   const blocks = readCounter(cwd, agentId, "blocks") + 1;
   if (blocks > MAX_BLOCKS) {
+    expectStop(cwd, input);
     decide("allowed: refusal limit reached", problems.join("\n\n"));
     io.stdout.write(
       JSON.stringify({
@@ -223,7 +244,7 @@ export async function gate(io: Io): Promise<void> {
   if (marker === "BLOCKED") {
     if (role === "implementer") blockedGate(io, cwd, input, decide);
     else {
-      handedBack(cwd, input);
+      ignoringErrors(() => handedBack(cwd, input));
       decide("allowed: BLOCKED");
     }
     return;
@@ -311,13 +332,19 @@ export async function stopReminder(io: Io): Promise<void> {
     decide("ignored: not the implementer nor the test writer");
     return;
   }
-  if (input.last_assistant_message === undefined) {
-    decide("ignored: stop after a handback");
+  let count: number;
+  try {
+    if (stopExpected(cwd, input)) {
+      decide("ignored: stop after a handback");
+      return;
+    }
+    const agentId = input.agent_id ?? "unknown";
+    count = readCounter(cwd, agentId, "stops") + 1;
+    writeCounter(cwd, agentId, "stops", count);
+  } catch (error) {
+    decide(`ignored: ${errorText(error)}`);
     return;
   }
-  const agentId = input.agent_id ?? "unknown";
-  const count = readCounter(cwd, agentId, "stops") + 1;
-  writeCounter(cwd, agentId, "stops", count);
   if (count > MAX_STOP_REMINDERS) {
     decide("ignored: reminder limit reached");
     return;

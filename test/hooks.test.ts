@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { head, hook, hookLog, lastDecision, project, repo, started, stirctl, tempDir, write } from "./helpers.ts";
+import { writeCounter } from "../src/state.ts";
+import { handback, head, hook, hookLog, lastDecision, project, repo, started, stirctl, tempDir, write } from "./helpers.ts";
 
 function bash(command: string, agent_type = "stir:implementer"): object {
   return { hook_event_name: "PreToolUse", tool_name: "Bash", agent_type, agent_id: "agent-1", tool_input: { command } };
@@ -174,10 +175,90 @@ describe("stop-reminder", () => {
     assert.match(output?.reason ?? "", /<the lines of the batch that block you>/);
   });
 
-  test("ignores the stop that follows a handback", async () => {
-    const dir = project();
-    assert.equal(await hook(dir, "stop-reminder", stop({ last_assistant_message: undefined })), null);
-    assert.equal(lastDecision(dir), "ignored: stop after a handback");
+  const FINISHED = "FINISHED\n\nDone.";
+  const BLOCKED = "BLOCKED\n\nThe test first is wrong.";
+  const finished = async () => {
+    const dir = await started();
+    write(dir, { "src/done.txt": "done\n" });
+    return dir;
+  };
+  const accepted: { decision: string; report: string; setup: () => Promise<string>; agent_type?: string }[] = [
+    { decision: "allowed: checks passed", report: FINISHED, setup: finished },
+    { decision: "allowed: checks passed", report: FINISHED, setup: async () => project(), agent_type: "stir:test-writer" },
+    { decision: "allowed: BLOCKED", report: BLOCKED, setup: () => started() },
+    { decision: "allowed: BLOCKED", report: BLOCKED, setup: async () => project(), agent_type: "stir:test-writer" },
+    { decision: "allowed: BLOCKED, no baseline", report: BLOCKED, setup: async () => project() },
+    {
+      decision: "allowed: BLOCKED, check error",
+      report: BLOCKED,
+      setup: async () => {
+        const dir = await started();
+        write(dir, { ".claude/stir.json": "{}" });
+        return dir;
+      },
+    },
+    {
+      decision: "allowed: BLOCKED with the tests changed, refusal limit reached",
+      report: BLOCKED,
+      setup: async () => {
+        const dir = await started();
+        write(dir, { "test/a.test": "changed\n" });
+        writeCounter(dir, "agent-1", "blocked-refusals", 3);
+        return dir;
+      },
+    },
+    {
+      decision: "allowed: refusal limit reached",
+      report: FINISHED,
+      setup: async () => {
+        const dir = await started();
+        writeCounter(dir, "agent-1", "blocks", 20);
+        return dir;
+      },
+    },
+  ];
+  for (const { decision, report, setup, agent_type = "stir:implementer" } of accepted) {
+    test(`ignores the stop after a handback of ${agent_type} the gate let through (${decision}), once`, async () => {
+      const dir = await setup();
+      await hook(dir, "gate", handback(report, { agent_type }));
+      assert.equal(lastDecision(dir), decision);
+      assert.equal(await hook(dir, "stop-reminder", stop({ agent_type, last_assistant_message: report })), null);
+      assert.equal(lastDecision(dir), "ignored: stop after a handback");
+      const resumed = await hook(dir, "stop-reminder", stop({ agent_type }));
+      assert.equal(resumed?.decision, "block");
+      assert.equal(lastDecision(dir), "reminded (1/3)");
+    });
+  }
+
+  test("reminds after a handback the gate refused", async () => {
+    const dir = await started();
+    await hook(dir, "gate", handback(FINISHED));
+    assert.equal(lastDecision(dir), "denied: checks failed (1/20)");
+    assert.equal((await hook(dir, "stop-reminder", stop({ last_assistant_message: FINISHED })))?.decision, "block");
+  });
+
+  test("reminds an agent when another one handed back", async () => {
+    const dir = await finished();
+    await hook(dir, "gate", handback(FINISHED));
+    assert.equal((await hook(dir, "stop-reminder", stop({ agent_id: "agent-2" })))?.decision, "block");
+    assert.equal(await hook(dir, "stop-reminder", stop({ last_assistant_message: FINISHED })), null);
+  });
+
+  test("lets a BLOCKED and its stop through outside a git repository", async () => {
+    const data = tempDir();
+    const saved = process.env.CLAUDE_PLUGIN_DATA;
+    process.env.CLAUDE_PLUGIN_DATA = data;
+    try {
+      for (const agent_type of ["stir:implementer", "stir:test-writer"]) {
+        const dir = tempDir();
+        assert.equal(await hook(dir, "gate", handback(BLOCKED, { agent_type })), null);
+        assert.equal(await hook(dir, "stop-reminder", stop({ agent_type, last_assistant_message: BLOCKED })), null);
+      }
+    } finally {
+      if (saved === undefined) delete process.env.CLAUDE_PLUGIN_DATA;
+      else process.env.CLAUDE_PLUGIN_DATA = saved;
+    }
+    assert.match(readFileSync(join(data, "hooks.log"), "utf8"), /"decision":"ignored: git rev-parse --absolute-git-dir failed/);
   });
 
   test("ignores other agents", async () => {
