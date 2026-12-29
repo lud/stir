@@ -85,6 +85,7 @@ describe("launch", () => {
   const agent = (subagent_type: string, input: object = {}) => ({
     hook_event_name: "PreToolUse",
     tool_name: "Agent",
+    permission_mode: "auto",
     tool_input: { description: "Implement", prompt: "Implement the item", subagent_type },
     ...input,
   });
@@ -98,6 +99,34 @@ describe("launch", () => {
     write(dir, { "src/stub.txt": "stub\n" });
     assert.equal(await hook(dir, "launch", agent("stir:implementer")), null);
     assert.equal(lastDecision(dir), "allowed");
+  });
+
+  test("lets the test writer start with no batch in progress", async () => {
+    const dir = project();
+    assert.equal(await hook(dir, "launch", agent("stir:test-writer")), null);
+    assert.equal(lastDecision(dir), "allowed");
+  });
+
+  for (const permission_mode of ["default", "acceptEdits", "plan", "dontAsk", "bypassPermissions", undefined]) {
+    test(`refuses the test writer and the implementer in the permission mode ${permission_mode}`, async () => {
+      const dir = await started();
+      for (const [type, role] of [["stir:test-writer", "test writer"], ["stir:implementer", "implementer"]]) {
+        assert.equal(
+          reason(await hook(dir, "launch", agent(type, { permission_mode }))),
+          `stir refused to start the ${role}. The permission mode of the session is \`${permission_mode ?? "unknown"}\`, and stir needs \`auto\`: ` +
+            "Claude Code gives the subagents the SubagentHandback tool in that mode only, and the gate checks their work when they call it. " +
+            "Stop here and ask the user to switch the session to auto mode (Shift+Tab, or `--permission-mode auto` for a headless run), then start the agent again.",
+        );
+        assert.equal(lastDecision(dir), "denied");
+      }
+    });
+  }
+
+  test("lets every other agent start in any permission mode", async () => {
+    const dir = project();
+    const others = ["stir:test-list-reviewer", "stir:test-code-reviewer", "stir:impl-code-reviewer", "general-purpose", "implementer", "test-writer"];
+    for (const type of others) assert.equal(await hook(dir, "launch", agent(type, { permission_mode: "default" })), null, type);
+    assert.deepEqual(hookLog(dir), []);
   });
 
   test("refuses the implementer when no batch is in progress", async () => {
@@ -142,7 +171,6 @@ describe("launch", () => {
 
   test("lets other agents and tools through", async () => {
     const dir = project();
-    assert.equal(await hook(dir, "launch", agent("stir:test-writer")), null);
     assert.equal(await hook(dir, "launch", agent("general-purpose")), null);
     assert.equal(await hook(dir, "launch", agent("implementer")), null);
     assert.equal(await hook(dir, "launch", { ...agent("stir:implementer"), tool_name: "Bash" }), null);

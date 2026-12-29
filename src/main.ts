@@ -29,7 +29,8 @@ const USAGE = `Usage: stirctl <command>
 
 Hooks (read the hook input on stdin):
   gate                         PreToolUse on SubagentHandback
-  launch                       PreToolUse on Agent: the implementer starts on the recorded baseline
+  launch                       PreToolUse on Agent: the test writer and the implementer start in auto
+                               mode, the implementer on the recorded baseline
   stop-reminder                SubagentStop of the implementer and the test writer
   review-context               SubagentStart of the code reviewers: the results of the checks
   user-check-hook              Stop: the user checks, once per state of the files

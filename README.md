@@ -86,7 +86,7 @@ batch. For a larger spec, stir proposes how to split it.
 
 ## Requirements
 
-- Claude Code
+- Claude Code, in auto mode during a run
 - git, in a repository with at least one commit
 - Node 22.18 or later
 

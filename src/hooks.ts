@@ -17,6 +17,7 @@ type HookInput = {
   hook_event_name?: string;
   agent_id?: string;
   agent_type?: string;
+  permission_mode?: string;
   tool_name?: string;
   tool_input?: { message?: unknown; subagent_type?: unknown };
   cwd?: string;
@@ -269,7 +270,16 @@ export async function gate(io: Io): Promise<void> {
   }
 }
 
-function launchProblem(cwd: string): string | null {
+function modeProblem(mode: string | undefined): string | null {
+  if (mode === "auto") return null;
+  return (
+    `The permission mode of the session is \`${mode ?? "unknown"}\`, and stir needs \`auto\`: ` +
+    "Claude Code gives the subagents the SubagentHandback tool in that mode only, and the gate checks their work when they call it. " +
+    "Stop here and ask the user to switch the session to auto mode (Shift+Tab, or `--permission-mode auto` for a headless run), then start the agent again."
+  );
+}
+
+function baselineProblem(cwd: string): string | null {
   const state = readBatch(cwd);
   if (state === null) {
     return "No batch is in progress: run `stirctl baseline <batch>` first. It commits the tests and records the baseline the gate checks the implementer against.";
@@ -287,11 +297,12 @@ function launchProblem(cwd: string): string | null {
 export async function launch(io: Io): Promise<void> {
   const input = await readInput(io);
   const cwd = hookCwd(input, io);
-  if (input.tool_name !== "Agent" || !IMPLEMENTER.test(String(input.tool_input?.subagent_type ?? ""))) return;
+  const role = input.tool_name === "Agent" ? roleOf(input.tool_input?.subagent_type) : null;
+  if (role === null) return;
   const decide: Decide = (decision, detail) => logHook(cwd, { tag: "launch", decision, detail, env: environment(), input });
-  let problem: string | null;
+  let problem = modeProblem(input.permission_mode);
   try {
-    problem = launchProblem(cwd);
+    if (problem === null && role === "implementer") problem = baselineProblem(cwd);
   } catch (error) {
     problem = `stir could not check the baseline: ${errorText(error)}`;
   }
@@ -300,7 +311,7 @@ export async function launch(io: Io): Promise<void> {
     return;
   }
   decide("denied", problem);
-  deny(io, `stir refused to start the implementer. ${problem}`);
+  deny(io, `stir refused to start the ${role}. ${problem}`);
 }
 
 const GUARDED = /^stir:(implementer|test-writer|test-list-reviewer|test-code-reviewer|impl-code-reviewer)$/;
