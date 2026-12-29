@@ -307,6 +307,22 @@ describe("user-check-switch", () => {
     assert.equal(exists(dir, ".stir"), false);
   });
 
+  test("warns while off when git does not ignore the marker", async () => {
+    const dir = project({ ...CONFIG, testListDir: "docs/cases" });
+    const warning = /`\/stir:user-check on`\.\n\u001b\[1;33m⚠ WARNING: git does not ignore `docs\/cases\/user-check-off`\. .*: add it to \.gitignore\.\u001b\[0m$/;
+    assert.match(await switched(dir, "off"), warning);
+    assert.match(await switched(dir), warning);
+    assert.doesNotMatch(await switched(dir, "on"), /WARNING/);
+    write(dir, { ".gitignore": "docs/cases/\n" });
+    assert.doesNotMatch(await switched(dir, "off"), /WARNING/);
+  });
+
+  test("does not warn when the marker is outside the repository", async () => {
+    const dir = project({ ...CONFIG, testListDir: tempDir() });
+    assert.match(await switched(dir, "off"), /^User checks: off\./);
+    assert.doesNotMatch(await switched(dir), /WARNING/);
+  });
+
   test("can be turned off or on twice", async () => {
     const dir = project();
     await switched(dir, "off");

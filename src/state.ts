@@ -104,7 +104,7 @@ export function readUserCheck(cwd: string): UserCheckRun | null {
   return JSON.parse(readFileSync(file, "utf8")) as UserCheckRun;
 }
 
-function userChecksOffFile(root: string): string {
+export function userChecksOffFile(root: string): string {
   return join(resolve(root, readConfig(root).testListDir), "user-check-off");
 }
 
