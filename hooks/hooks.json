@@ -52,6 +52,17 @@
         ]
       }
     ],
+    "UserPromptExpansion": [
+      {
+        "matcher": "^stir:user-check$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/stirctl\" user-check-switch"
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [

@@ -64,6 +64,8 @@ Stir puts all its rules in hooks:
   their time on what no tool checks.
 - When Claude ends a turn in your project, in a stir run or in any other
   session, the checks run, and Claude goes back to work if one fails.
+  `/stir:user-check off` turns this off in your checkout, for every session,
+  until `/stir:user-check on`.
 
 Of course, escape hatches keep the agents from getting stuck in infinite loops.
 

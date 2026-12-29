@@ -3,11 +3,11 @@ import { isAbsolute, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { ParseArgsOptionsConfig } from "node:util";
 import { excluding, git, gitOk, GitError, repoRoot } from "./git.ts";
-import { gate, guard, launch, log, reviewContext, stopReminder, userCheckHook } from "./hooks.ts";
+import { gate, guard, launch, log, reviewContext, stopReminder, userCheckHook, userCheckSwitch } from "./hooks.ts";
 import type { Io } from "./io.ts";
 import { print } from "./io.ts";
 import type { Check } from "./state.ts";
-import { clearBatch, configFile, LOCAL_CONFIG_PATH, readBatch, readConfig, saveChecks, StirError, writeBatch } from "./state.ts";
+import { clearBatch, configFile, LOCAL_CONFIG_PATH, readBatch, readConfig, saveChecks, StirError, userChecksOff, writeBatch } from "./state.ts";
 import { carryImplementerChecks, userCheck } from "./user-check.ts";
 import { listTests, pathspecs, runChecks, verifyAll } from "./verify.ts";
 
@@ -33,6 +33,7 @@ Hooks (read the hook input on stdin):
   stop-reminder                SubagentStop of the implementer and the test writer
   review-context               SubagentStart of the code reviewers: the results of the checks
   user-check-hook              Stop: the user checks, once per state of the files
+  user-check-switch            UserPromptExpansion of /stir:user-check: turns user-check-hook off or on
   guard                        PreToolUse on Bash: read-only git for the subagents
   log --tag <tag>              Append the hook input to the log`;
 
@@ -220,6 +221,9 @@ function config(io: Io, { positionals }: Args): void {
   }
   const file = relative(root, configFile(root));
   const list = (checks: Check[]) => checks.map((check) => `  - ${check.name}: \`${check.run}\``).join("\n") || "  (none)";
+  const userChecksWhen = userChecksOff(root)
+    ? "off: the user turned them off, `/stir:user-check on` turns them on"
+    : "run when Claude ends a turn and no batch is in progress";
   print(
     io,
     [
@@ -228,7 +232,7 @@ function config(io: Io, { positionals }: Args): void {
       `- Command listing the tests: ${values.listTests ? `\`${values.listTests}\`` : "(none)"}`,
       `- Test writer checks, a FINISHED of the test writer and \`stirctl baseline\` must pass them, in order:\n${list(values.testWriterChecks)}`,
       `- Implementer checks, a FINISHED of the implementer must pass them, in order:\n${list(values.implementerChecks)}`,
-      `- User checks, run when Claude ends a turn and no batch is in progress, in order:\n${list(values.userChecks)}`,
+      `- User checks, ${userChecksWhen}, in order:\n${list(values.userChecks)}`,
       `- Review rounds: at least ${values.minReviewRounds}, at most ${values.maxReviewRounds}`,
       `- Test list review rounds: at most ${values.maxListReviewRounds}`,
       `- Directory of the test lists and the specs stir writes: \`${values.testListDir}\``,
@@ -257,6 +261,7 @@ const COMMANDS: Record<string, Command> = {
   "review-context": { run: reviewContext },
   guard: { run: guard },
   "user-check-hook": { run: userCheckHook },
+  "user-check-switch": { run: userCheckSwitch },
   log: { options: { tag: { type: "string" } }, run: (io, { values }) => log(io, values.tag ?? "untagged") },
 };
 

@@ -50,6 +50,15 @@ describe("config", () => {
     assert.match(result.stdout, /- Review rounds: at least 1, at most 5\n- Test list review rounds: at most 3\n- Directory of the test lists and the specs stir writes: `\.stir`\n$/);
   });
 
+  test("says when the user checks are switched off", async () => {
+    const dir = project(FULL);
+    write(dir, { "docs/cases/user-check-off": "" });
+    assert.match(
+      (await stirctl(dir, ["config"])).stdout,
+      /\n- User checks, off: the user turned them off, `\/stir:user-check on` turns them on, in order:\n {2}- tests: `node --test`\n/,
+    );
+  });
+
   test("prefers stir.local.json", async () => {
     const dir = project(FULL);
     write(dir, { ".claude/stir.local.json": JSON.stringify({ protected: ["spec/**"] }) });

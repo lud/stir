@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { CONFIG, hook, hookLog, project, repo, started, stirctl, tempDir, write } from "./helpers.ts";
+import { CONFIG, exists, hook, hookLog, project, repo, started, stirctl, tempDir, write } from "./helpers.ts";
 
 function counted(): { log: string; runs: () => string[] } {
   const log = join(tempDir(), "runs.log");
@@ -262,5 +262,90 @@ describe("user-check-hook", () => {
     const dir = project({ protected: ["test/**"], userChecks: "npm test" });
     const output = await hook(dir, "user-check-hook", stop());
     assert.match(output?.systemMessage ?? "", /^stir: the user checks could not run: .*"userChecks" must be a list of checks$/);
+  });
+});
+
+async function switched(dir: string, args?: string): Promise<string> {
+  const input = { hook_event_name: "UserPromptExpansion", command_name: "stir:user-check", command_args: args };
+  const output = await hook(dir, "user-check-switch", input);
+  assert.equal(output?.decision, "block");
+  return output?.reason ?? "";
+}
+
+describe("user-check-switch", () => {
+  test("off stops the checks at the end of a turn, on runs them again", async () => {
+    const { log, runs } = counted();
+    const dir = project(userConfig(log));
+    write(dir, { "broken.txt": "x\n" });
+    assert.match(await switched(dir, "off"), /^User checks: off\./);
+    assert.equal(await hook(dir, "user-check-hook", stop()), null);
+    assert.deepEqual(runs(), []);
+    assert.equal(await switched(dir, " on "), "User checks: on. They run when Claude ends a turn.");
+    assert.equal((await hook(dir, "user-check-hook", stop()))?.decision, "block");
+  });
+
+  test("switches the whole repository from a subdirectory", async () => {
+    const { log, runs } = counted();
+    const dir = project(userConfig(log));
+    write(dir, { "src/a.txt": "a\n" });
+    await switched(join(dir, "src"), "off");
+    assert.equal(exists(dir, ".stir/user-check-off"), true);
+    assert.equal(await hook(dir, "user-check-hook", stop()), null);
+    assert.deepEqual(runs(), []);
+  });
+
+  test("keeps the marker in the configured directory of the test lists", async () => {
+    const dir = project({ ...CONFIG, testListDir: "docs/cases" });
+    await switched(dir, "off");
+    assert.equal(exists(dir, "docs/cases/user-check-off"), true);
+    assert.equal(exists(dir, ".stir"), false);
+  });
+
+  test("can be turned off or on twice", async () => {
+    const dir = project();
+    await switched(dir, "off");
+    assert.match(await switched(dir, "off"), /^User checks: off\./);
+    await switched(dir, "on");
+    assert.match(await switched(dir, "on"), /^User checks: on\./);
+  });
+
+  test("shows the state without an argument, changing nothing", async () => {
+    const dir = project();
+    assert.match(await switched(dir), /^User checks: on\./);
+    assert.equal(exists(dir, ".stir"), false);
+    await switched(dir, "off");
+    assert.match(await switched(dir, ""), /^User checks: off\./);
+    assert.equal(exists(dir, ".stir/user-check-off"), true);
+  });
+
+  test("refuses another argument, changing nothing", async () => {
+    const dir = project();
+    assert.equal(await switched(dir, "stop"), 'Unknown argument "stop". Usage: /stir:user-check [off|on]');
+    assert.equal(exists(dir, ".stir"), false);
+  });
+
+  test("says when the configuration has no user checks", async () => {
+    assert.match(await switched(project({ ...CONFIG, userChecks: [] }), "on"), /^User checks: on, but the configuration has none/);
+  });
+
+  test("changes nothing where stir is not set up, or outside a git repository", async () => {
+    for (const dir of [repo(), tempDir()]) {
+      assert.match(await switched(dir, "off"), /^stir is not set up in this project/);
+      assert.equal(exists(dir, ".stir"), false);
+    }
+  });
+
+  test("says why it cannot switch on an invalid configuration", async () => {
+    const dir = project();
+    write(dir, { ".claude/stir.json": "{" });
+    assert.match(await switched(dir, "off"), /^The user checks could not be switched: .*JSON/);
+  });
+
+  test("leaves stirctl user-check running the checks", async () => {
+    const { log, runs } = counted();
+    const dir = project(userConfig(log));
+    await switched(dir, "off");
+    assert.equal((await stirctl(dir, ["user-check"])).stdout, "OK\n");
+    assert.deepEqual(runs(), ["first", "second"]);
   });
 });

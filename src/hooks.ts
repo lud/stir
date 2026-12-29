@@ -2,7 +2,7 @@ import type { Io } from "./io.ts";
 import type { CheckKind, SavedChecks } from "./state.ts";
 import { currentTree, logHook, readBatch, readChecks, readConfig, readCounter, saveChecks, writeCounter } from "./state.ts";
 import type { UserCheck } from "./user-check.ts";
-import { userCheck } from "./user-check.ts";
+import { skippedAtStop, switchReport, userCheck } from "./user-check.ts";
 import { contractProblems, protectedChanges, runChecks, verifyAll } from "./verify.ts";
 
 const MAX_BLOCKS = 20;
@@ -20,6 +20,7 @@ type HookInput = {
   tool_name?: string;
   tool_input?: { message?: unknown; subagent_type?: unknown };
   cwd?: string;
+  command_args?: unknown;
   [key: string]: unknown;
 };
 
@@ -419,6 +420,7 @@ export async function userCheckHook(io: Io): Promise<void> {
   const cwd = hookCwd(input, io);
   let result: UserCheck;
   try {
+    if (skippedAtStop(cwd)) return;
     result = userCheck(cwd, true);
   } catch (error) {
     logHook(cwd, { tag: "user-check-hook", decision: "error", detail: errorText(error) });
@@ -436,6 +438,24 @@ export async function userCheckHook(io: Io): Promise<void> {
         "Fix it, then end your turn. If it is not yours to fix now (work in progress the user left, " +
         "the tests of a stir batch that `stirctl baseline` has not committed yet), say so and end your turn: " +
         "the user checks report a failure once for the same files.",
+    }),
+  );
+}
+
+export async function userCheckSwitch(io: Io): Promise<void> {
+  const input = await readInput(io);
+  const cwd = hookCwd(input, io);
+  let report: string;
+  try {
+    report = switchReport(cwd, String(input.command_args ?? "").trim());
+  } catch (error) {
+    report = `The user checks could not be switched: ${errorText(error)}`;
+  }
+  io.stdout.write(
+    JSON.stringify({
+      decision: "block",
+      reason: report,
+      hookSpecificOutput: { hookEventName: "UserPromptExpansion", suppressOriginalPrompt: true },
     }),
   );
 }

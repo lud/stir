@@ -1,5 +1,5 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { gitDir, repoRoot, workTree } from "./git.ts";
 
 export type Contract = {
@@ -102,6 +102,24 @@ export function readUserCheck(cwd: string): UserCheckRun | null {
   const file = userCheckFile(cwd);
   if (!existsSync(file)) return null;
   return JSON.parse(readFileSync(file, "utf8")) as UserCheckRun;
+}
+
+function userChecksOffFile(root: string): string {
+  return join(resolve(root, readConfig(root).testListDir), "user-check-off");
+}
+
+export function userChecksOff(root: string): boolean {
+  return existsSync(userChecksOffFile(root));
+}
+
+export function switchUserChecks(root: string, state: "on" | "off"): void {
+  const file = userChecksOffFile(root);
+  if (state === "on") {
+    rmSync(file, { force: true });
+    return;
+  }
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, "");
 }
 
 export function clearBatch(cwd: string): void {

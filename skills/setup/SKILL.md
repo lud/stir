@@ -323,6 +323,11 @@ the user, with the times, whether to turn the hook on:
   a reason.
 - Off: `"userChecks": []`. The hook does nothing.
 
+The user can also turn the hook off for a while with `/stir:user-check off`, then
+`/stir:user-check on`, the configuration being the same: a file in the test lists'
+directory, `user-check-off`, turns it off for every session of the checkout. `stirctl
+user-check` still runs the checks.
+
 The `Stop` hooks that check the whole tree (section 5) do the user checks' job, and fail
 while a batch is in progress: the tests are red until the implementer is done, its files
 half written. For each one:

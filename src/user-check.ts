@@ -2,7 +2,17 @@ import { existsSync } from "node:fs";
 import { isAbsolute, relative, resolve } from "node:path";
 import { repoRoot } from "./git.ts";
 import type { Config } from "./state.ts";
-import { configFile, currentTree, readBatch, readChecks, readConfig, readUserCheck, saveUserCheck } from "./state.ts";
+import {
+  configFile,
+  currentTree,
+  readBatch,
+  readChecks,
+  readConfig,
+  readUserCheck,
+  saveUserCheck,
+  switchUserChecks,
+  userChecksOff,
+} from "./state.ts";
 import { runChecks } from "./verify.ts";
 
 export type UserCheck =
@@ -35,6 +45,23 @@ export function userCheck(cwd: string, requireFileChange: boolean): UserCheck {
   const passed = problems.length === 0;
   saveUserCheck(root, { checks, tree: passed ? tree : checkedTree(root, config), passed, requireFileChange });
   return passed ? { outcome: "passed" } : { outcome: "failed", problems };
+}
+
+export function skippedAtStop(cwd: string): boolean {
+  const root = repoRoot(cwd);
+  return root !== null && existsSync(configFile(root)) && userChecksOff(root);
+}
+
+export function switchReport(cwd: string, state: string): string {
+  const root = repoRoot(cwd);
+  if (root === null || !existsSync(configFile(root))) return "stir is not set up in this project: there are no user checks to switch.";
+  if (state === "on" || state === "off") switchUserChecks(root, state);
+  else if (state !== "") return `Unknown argument "${state}". Usage: /stir:user-check [off|on]`;
+  if (userChecksOff(root)) {
+    return "User checks: off. They do not run when Claude ends a turn, in every session here, until `/stir:user-check on`.";
+  }
+  if (readConfig(root).userChecks.length === 0) return "User checks: on, but the configuration has none: `userChecks` is empty.";
+  return "User checks: on. They run when Claude ends a turn.";
 }
 
 export function carryImplementerChecks(root: string): void {
