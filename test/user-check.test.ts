@@ -252,6 +252,12 @@ describe("user-check-hook", () => {
     assert.deepEqual(runs(), []);
   });
 
+  test("says nothing of an invalid configuration while a batch is in progress", async () => {
+    const dir = await started();
+    write(dir, { ".claude/stir.json": "{" });
+    assert.equal(await hook(dir, "user-check-hook", stop()), null);
+  });
+
   test("leaves a project without stir untouched", async () => {
     const dir = repo();
     assert.equal(await hook(dir, "user-check-hook", stop()), null);

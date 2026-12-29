@@ -49,7 +49,7 @@ export function userCheck(cwd: string, requireFileChange: boolean): UserCheck {
 
 export function skippedAtStop(cwd: string): boolean {
   const root = repoRoot(cwd);
-  return root !== null && existsSync(configFile(root)) && userChecksOff(root);
+  return root !== null && existsSync(configFile(root)) && readBatch(root) === null && userChecksOff(root);
 }
 
 export function switchReport(cwd: string, state: string): string {
