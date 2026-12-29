@@ -63,6 +63,14 @@ function roleOf(agentType: unknown): Role | null {
   return null;
 }
 
+// Claude Code ignores the case, `-` and `_` in the agent type of an Agent call.
+function launchedRole(subagentType: unknown): Role | null {
+  const type = String(subagentType ?? "").toLowerCase().replace(/[-_]/g, "");
+  if (type === "stir:implementer") return "implementer";
+  if (type === "stir:testwriter") return "test writer";
+  return null;
+}
+
 async function readInput(io: Io): Promise<HookInput> {
   const chunks: Buffer[] = [];
   for await (const chunk of io.stdin) chunks.push(Buffer.from(chunk));
@@ -297,7 +305,7 @@ function baselineProblem(cwd: string): string | null {
 export async function launch(io: Io): Promise<void> {
   const input = await readInput(io);
   const cwd = hookCwd(input, io);
-  const role = input.tool_name === "Agent" ? roleOf(input.tool_input?.subagent_type) : null;
+  const role = input.tool_name === "Agent" ? launchedRole(input.tool_input?.subagent_type) : null;
   if (role === null) return;
   const decide: Decide = (decision, detail) => logHook(cwd, { tag: "launch", decision, detail, env: environment(), input });
   let problem = modeProblem(input.permission_mode);

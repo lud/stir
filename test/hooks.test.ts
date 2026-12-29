@@ -122,9 +122,20 @@ describe("launch", () => {
     });
   }
 
+  test("recognizes the spellings of the agent types Claude Code accepts", async () => {
+    const dir = project();
+    for (const type of ["Stir:Implementer", "STIR:IMPLEMENTER", "stir:imple-menter"]) {
+      assert.match(reason(await hook(dir, "launch", agent(type))) ?? "", /^stir refused to start the implementer\. No batch is in progress/, type);
+    }
+    for (const type of ["stir:test_writer", "stir:testwriter", "Stir:Test-Writer"]) {
+      const output = await hook(dir, "launch", agent(type, { permission_mode: "default" }));
+      assert.match(reason(output) ?? "", /^stir refused to start the test writer\. The permission mode/, type);
+    }
+  });
+
   test("lets every other agent start in any permission mode", async () => {
     const dir = project();
-    const others = ["stir:test-list-reviewer", "stir:test-code-reviewer", "stir:impl-code-reviewer", "general-purpose", "implementer", "test-writer"];
+    const others = ["stir:test-list-reviewer", "stir:test-code-reviewer", "stir:impl-code-reviewer", "general-purpose", "implementer", "Implementer", "test-writer", "test_writer"];
     for (const type of others) assert.equal(await hook(dir, "launch", agent(type, { permission_mode: "default" })), null, type);
     assert.deepEqual(hookLog(dir), []);
   });
