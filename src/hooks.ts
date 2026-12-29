@@ -8,8 +8,8 @@ import { contractProblems, protectedChanges, runChecks, verifyAll } from "./veri
 const MAX_BLOCKS = 20;
 const MAX_BLOCKED_REFUSALS = 3;
 const MAX_STOP_REMINDERS = 3;
-const IMPLEMENTER = /^(stir:)?implementer$/;
-const TEST_WRITER = /^(stir:)?test-writer$/;
+const IMPLEMENTER = /^stir:implementer$/;
+const TEST_WRITER = /^stir:test-writer$/;
 
 type Role = "implementer" | "test writer";
 
@@ -303,7 +303,7 @@ export async function launch(io: Io): Promise<void> {
   deny(io, `stir refused to start the implementer. ${problem}`);
 }
 
-const GUARDED = /^(stir:)?(implementer|test-writer|test-list-reviewer|test-code-reviewer|impl-code-reviewer)$/;
+const GUARDED = /^stir:(implementer|test-writer|test-list-reviewer|test-code-reviewer|impl-code-reviewer)$/;
 const GIT_WRITE =
   /\bgit\s+(?:-[Cc]\s+\S+\s+|-\S+\s+)*(add|commit|reset|checkout|switch|restore|stash|rebase|merge|push|pull|rm|mv|cherry-pick|revert|update-ref|tag|clean|am|apply|worktree|branch\s+-[dDmMcC])\b/;
 const STIRCTL = /\bstirctl\b/;
@@ -360,13 +360,13 @@ export async function stopReminder(io: Io): Promise<void> {
 }
 
 const REVIEWED_CHECKS: Record<string, { kind: CheckKind; intro: string }> = {
-  "test-code-reviewer": {
+  "stir:test-code-reviewer": {
     kind: "test-writer",
     intro:
       "These checks run on the tests before any implementation exists, and they passed on the code you review. " +
       "They do not run the tests: the tests are red by design until the implementation is written.",
   },
-  "impl-code-reviewer": {
+  "stir:impl-code-reviewer": {
     kind: "implementer",
     intro: "These checks gate the implementation, and they passed on the code you review.",
   },
@@ -392,7 +392,7 @@ export async function reviewContext(io: Io): Promise<void> {
   const input = await readInput(io);
   const cwd = hookCwd(input, io);
   const decide = (decision: string) => logHook(cwd, { tag: "review-context", decision, agent_type: input.agent_type });
-  const reviewer = REVIEWED_CHECKS[String(input.agent_type ?? "").replace(/^stir:/, "")];
+  const reviewer = REVIEWED_CHECKS[String(input.agent_type ?? "")];
   if (reviewer === undefined) return;
   let saved: SavedChecks | null;
   let fresh: boolean;

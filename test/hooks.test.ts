@@ -15,7 +15,6 @@ const AGENTS = [
   "stir:test-list-reviewer",
   "stir:test-code-reviewer",
   "stir:impl-code-reviewer",
-  "impl-code-reviewer",
 ];
 
 describe("guard", () => {
@@ -45,7 +44,7 @@ describe("guard", () => {
         tag: "guard",
         decision: "denied",
         command,
-        agent_type: "impl-code-reviewer",
+        agent_type: "stir:impl-code-reviewer",
       });
     });
   }
@@ -65,6 +64,13 @@ describe("guard", () => {
 
   test("lets a Bash input without a command through", async () => {
     assert.equal(await hook(repo(), "guard", { tool_name: "Bash", agent_type: "stir:implementer" }), null);
+  });
+
+  test("lets the agents of the project with the same names as those of stir through", async () => {
+    const dir = repo();
+    for (const agent of AGENTS) {
+      assert.equal(await hook(dir, "guard", bash("git commit -m x", agent.replace("stir:", ""))), null, agent);
+    }
   });
 
   test("lets the orchestrator and other tools through", async () => {
@@ -90,10 +96,8 @@ describe("launch", () => {
   test("lets the implementer start on the recorded baseline", async () => {
     const dir = await started();
     write(dir, { "src/stub.txt": "stub\n" });
-    for (const type of ["stir:implementer", "implementer"]) {
-      assert.equal(await hook(dir, "launch", agent(type)), null);
-      assert.equal(lastDecision(dir), "allowed");
-    }
+    assert.equal(await hook(dir, "launch", agent("stir:implementer")), null);
+    assert.equal(lastDecision(dir), "allowed");
   });
 
   test("refuses the implementer when no batch is in progress", async () => {
@@ -140,6 +144,7 @@ describe("launch", () => {
     const dir = project();
     assert.equal(await hook(dir, "launch", agent("stir:test-writer")), null);
     assert.equal(await hook(dir, "launch", agent("general-purpose")), null);
+    assert.equal(await hook(dir, "launch", agent("implementer")), null);
     assert.equal(await hook(dir, "launch", { ...agent("stir:implementer"), tool_name: "Bash" }), null);
     assert.equal(await hook(dir, "launch", { hook_event_name: "PreToolUse", tool_name: "Agent" }), null);
     assert.deepEqual(hookLog(dir), []);

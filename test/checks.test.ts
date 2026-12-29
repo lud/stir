@@ -128,7 +128,7 @@ describe("review-context", () => {
   test("ignores a change to stir.local.json", async () => {
     const dir = await verified();
     write(dir, { ".claude/stir.local.json": JSON.stringify(CHECKED) });
-    assert.match(context(await hook(dir, "review-context", reviewerStart("impl-code-reviewer"))), /Do not run them again/);
+    assert.match(context(await hook(dir, "review-context", reviewerStart("stir:impl-code-reviewer"))), /Do not run them again/);
   });
 
   test("gives nothing without saved results, or with no check configured", async () => {
@@ -140,7 +140,7 @@ describe("review-context", () => {
 
   test("gives nothing to other agents", async () => {
     const dir = await verified();
-    for (const type of ["stir:implementer", "stir:test-list-reviewer", "general-purpose", ""]) {
+    for (const type of ["stir:implementer", "stir:test-list-reviewer", "impl-code-reviewer", "test-code-reviewer", "general-purpose", ""]) {
       assert.equal(await hook(dir, "review-context", reviewerStart(type)), null, type);
     }
   });

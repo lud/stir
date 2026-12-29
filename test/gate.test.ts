@@ -29,11 +29,14 @@ describe("gate", () => {
     assert.equal(lastDecision(dir), "ignored: not the implementer nor the test writer");
   });
 
-  test("accepts the implementer agent type without the plugin prefix", async () => {
+  test("ignores the agents of the project named like those of stir", async () => {
     const dir = await started();
-    write(dir, { "src/done.txt": "done\n" });
-    assert.equal(await hook(dir, "gate", handback(FINISHED, { agent_type: "implementer" })), null);
-    assert.equal(lastDecision(dir), "allowed: checks passed");
+    for (const agent_type of ["implementer", "test-writer"]) {
+      for (const report of ["All done.", FINISHED]) {
+        assert.equal(await hook(dir, "gate", handback(report, { agent_type })), null);
+        assert.equal(lastDecision(dir), "ignored: not the implementer nor the test writer");
+      }
+    }
   });
 
   test("refuses a report without a marker, with the contract", async () => {
@@ -170,12 +173,6 @@ describe("gate for the test writer", () => {
     const dir = project(LINTED);
     write(dir, { "test/a.test": "good\n" });
     assert.equal(await hook(dir, "gate", writer(FINISHED)), null);
-    assert.equal(lastDecision(dir), "allowed: checks passed");
-  });
-
-  test("accepts the agent type without the plugin prefix", async () => {
-    const dir = project(LINTED);
-    assert.equal(await hook(dir, "gate", writer(FINISHED, { agent_type: "test-writer" })), null);
     assert.equal(lastDecision(dir), "allowed: checks passed");
   });
 
