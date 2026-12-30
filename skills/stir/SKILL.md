@@ -28,8 +28,8 @@ You hold the judgment: the spec, the test list, what each agent gets and what th
 reviewers' findings are worth. Keep your context for judging: read what the agents
 produce, do not write it for them.
 
-The run needs the session in auto mode: a hook refuses to start the test writer and the
-implementer in any other permission mode. When the session is in another mode, ask the
+The run needs the session in auto mode: hooks refuse to start or resume the test writer
+and the implementer in any other permission mode. When the session is in another mode, ask the
 user to switch to auto mode (Shift+Tab) before any other step, the test list included.
 
 `stirctl` does the mechanical steps (commits, baseline, checks). Commits go through it,
@@ -143,8 +143,8 @@ cheap. Code coverage, with its excuses, keeps untested branches out.
 SendMessage, a test code reviewer. Keep the SHA it prints (4.2). Without it, the gate
 refuses the implementer's work for your changes and has it restore the tests: it undoes
 your fix. A hook refuses to start an implementer when no batch is in progress or the
-protected files differ from the baseline; it cannot see a SendMessage, so the rule is
-yours to keep there.
+protected files differ from the baseline. On a SendMessage, only the permission mode is
+checked: the rule is yours to keep there.
 
 ### Review rounds
 
