@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { writeCounter } from "../src/state.ts";
-import { handback, head, hook, hookLog, lastDecision, project, repo, started, stirctl, tempDir, write } from "./helpers.ts";
+import { CONFIG, exists, handback, head, hook, hookLog, lastDecision, project, read, repo, started, stirctl, tempDir, write } from "./helpers.ts";
 
 function bash(command: string, agent_type = "stir:implementer"): object {
   return { hook_event_name: "PreToolUse", tool_name: "Bash", agent_type, agent_id: "agent-1", tool_input: { command } };
@@ -187,6 +187,94 @@ describe("launch", () => {
     assert.equal(await hook(dir, "launch", { ...agent("stir:implementer"), tool_name: "Bash" }), null);
     assert.equal(await hook(dir, "launch", { hook_event_name: "PreToolUse", tool_name: "Agent" }), null);
     assert.deepEqual(hookLog(dir), []);
+  });
+});
+
+describe("resume", () => {
+  const start = (input: object = {}) => ({
+    hook_event_name: "SubagentStart",
+    session_id: "session-1",
+    agent_id: "agent-1",
+    agent_type: "stir:test-writer",
+    ...input,
+  });
+  const message = (permission_mode: string | undefined, to = "agent-1") => ({
+    hook_event_name: "PreToolUse",
+    tool_name: "SendMessage",
+    permission_mode,
+    tool_input: { to, message: "Next batch" },
+  });
+
+  for (const [agent_type, role] of [["stir:test-writer", "test writer"], ["stir:implementer", "implementer"]]) {
+    test(`refuses to resume the ${role} outside auto mode`, async () => {
+      const dir = project();
+      assert.equal(await hook(dir, "agent-start", start({ agent_type })), null);
+      assert.equal(lastDecision(dir), "recorded");
+      assert.equal(await hook(dir, "resume", message("auto")), null);
+      for (const mode of ["default", "acceptEdits", "plan", "bypassPermissions", undefined]) {
+        const output = await hook(dir, "resume", message(mode));
+        assert.equal(output?.hookSpecificOutput?.permissionDecision, "deny");
+        assert.match(
+          output?.hookSpecificOutput?.permissionDecisionReason ?? "",
+          new RegExp(`^stir refused to resume the ${role}\\. The permission mode of the session is \`${mode ?? "unknown"}\`.*then send the message again\\.$`),
+        );
+        assert.equal(lastDecision(dir), "denied");
+      }
+    });
+  }
+
+  test("still knows the agents after the batch, and from a subdirectory", async () => {
+    const dir = await started();
+    write(dir, { "src/done.txt": "done\n" });
+    await hook(join(dir, "src"), "agent-start", start());
+    await stirctl(dir, ["commit-round", "wip"]);
+    assert.equal((await stirctl(dir, ["finish", "feat: demo"])).code, 0);
+    assert.equal((await hook(join(dir, "src"), "resume", message("default")))?.hookSpecificOutput?.permissionDecision, "deny");
+  });
+
+  test("keeps the agents of the last session, and the rest of the state", async () => {
+    const dir = project();
+    write(dir, { ".stir/state.json": JSON.stringify({ userChecks: "off" }) });
+    await hook(dir, "agent-start", start());
+    await hook(dir, "agent-start", start({ agent_id: "agent-2", agent_type: "stir:implementer" }));
+    const agents = { "agent-1": { role: "test writer", session: "session-1" }, "agent-2": { role: "implementer", session: "session-1" } };
+    assert.deepEqual(JSON.parse(read(dir, ".stir/state.json")), { userChecks: "off", agents });
+    await hook(dir, "agent-start", start({ agent_id: "agent-3", session_id: "session-2" }));
+    assert.deepEqual(JSON.parse(read(dir, ".stir/state.json")), {
+      userChecks: "off",
+      agents: { "agent-3": { role: "test writer", session: "session-2" } },
+    });
+  });
+
+  test("records only the agents the gate checks", async () => {
+    const dir = project();
+    for (const agent_type of ["stir:impl-code-reviewer", "test-writer", "general-purpose", ""]) await hook(dir, "agent-start", start({ agent_type }));
+    await hook(dir, "agent-start", start({ agent_id: undefined }));
+    assert.equal(exists(dir, ".stir"), false);
+    assert.equal(await hook(dir, "resume", message("default")), null);
+  });
+
+  test("records nothing in a file git would commit", async () => {
+    const dir = repo({ "docs/guide.md": "guide\n", ".claude/stir.json": JSON.stringify({ ...CONFIG, testListDir: "docs" }) });
+    await hook(dir, "agent-start", start());
+    assert.match(String(lastDecision(dir)), /^not recorded: git does not ignore .*docs\/state\.json$/);
+    assert.equal(exists(dir, "docs/state.json"), false);
+  });
+
+  test("lets the messages to others and the other tools through", async () => {
+    const dir = project();
+    await hook(dir, "agent-start", start());
+    assert.equal(await hook(dir, "resume", message("default", "agent-2")), null);
+    assert.equal(await hook(dir, "resume", message("default", "constructor")), null);
+    assert.equal(await hook(dir, "resume", { ...message("default"), tool_name: "Agent" }), null);
+  });
+
+  test("lets the message through where the state cannot be read", async () => {
+    const dir = project();
+    write(dir, { ".stir/state.json": "{" });
+    assert.equal(await hook(dir, "agent-start", start()), null);
+    assert.match(String(lastDecision(dir)), /^not recorded: .*state\.json cannot be read/);
+    for (const where of [dir, repo(), tempDir()]) assert.equal(await hook(where, "resume", message("default")), null);
   });
 });
 

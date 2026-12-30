@@ -1,6 +1,7 @@
+import { repoRoot } from "./git.ts";
 import type { Io } from "./io.ts";
-import type { CheckKind, SavedChecks } from "./state.ts";
-import { currentTree, logHook, readBatch, readChecks, readConfig, readCounter, saveChecks, writeCounter } from "./state.ts";
+import type { CheckKind, Role, SavedChecks } from "./state.ts";
+import { currentTree, logHook, readBatch, readChecks, readConfig, readCounter, recordAgent, recordedRole, saveChecks, writeCounter } from "./state.ts";
 import type { UserCheck } from "./user-check.ts";
 import { skippedAtStop, switchReport, userCheck } from "./user-check.ts";
 import { contractProblems, protectedChanges, runChecks, verifyAll } from "./verify.ts";
@@ -11,15 +12,13 @@ const MAX_STOP_REMINDERS = 3;
 const IMPLEMENTER = /^stir:implementer$/;
 const TEST_WRITER = /^stir:test-writer$/;
 
-type Role = "implementer" | "test writer";
-
 type HookInput = {
   hook_event_name?: string;
   agent_id?: string;
   agent_type?: string;
   permission_mode?: string;
   tool_name?: string;
-  tool_input?: { message?: unknown; subagent_type?: unknown };
+  tool_input?: { message?: unknown; subagent_type?: unknown; to?: unknown };
   cwd?: string;
   command_args?: unknown;
   [key: string]: unknown;
@@ -278,12 +277,12 @@ export async function gate(io: Io): Promise<void> {
   }
 }
 
-function modeProblem(mode: string | undefined): string | null {
+function modeProblem(mode: string | undefined, retry: string): string | null {
   if (mode === "auto") return null;
   return (
     `The permission mode of the session is \`${mode ?? "unknown"}\`, and stir needs \`auto\`: ` +
     "Claude Code gives the subagents the SubagentHandback tool in that mode only, and the gate checks their work when they call it. " +
-    "Stop here and ask the user to switch the session to auto mode (Shift+Tab, or `--permission-mode auto` for a headless run), then start the agent again."
+    `Stop here and ask the user to switch the session to auto mode (Shift+Tab, or \`--permission-mode auto\` for a headless run), then ${retry}.`
   );
 }
 
@@ -308,7 +307,7 @@ export async function launch(io: Io): Promise<void> {
   const role = input.tool_name === "Agent" ? launchedRole(input.tool_input?.subagent_type) : null;
   if (role === null) return;
   const decide: Decide = (decision, detail) => logHook(cwd, { tag: "launch", decision, detail, env: environment(), input });
-  let problem = modeProblem(input.permission_mode);
+  let problem = modeProblem(input.permission_mode, "start the agent again");
   try {
     if (problem === null && role === "implementer") problem = baselineProblem(cwd);
   } catch (error) {
@@ -320,6 +319,40 @@ export async function launch(io: Io): Promise<void> {
   }
   decide("denied", problem);
   deny(io, `stir refused to start the ${role}. ${problem}`);
+}
+
+export async function agentStart(io: Io): Promise<void> {
+  const input = await readInput(io);
+  const cwd = hookCwd(input, io);
+  const role = roleOf(input.agent_type);
+  if (role === null || input.agent_id === undefined) return;
+  let decision = "recorded";
+  try {
+    recordAgent(repoRoot(cwd) ?? cwd, input.agent_id, role, String(input.session_id));
+  } catch (error) {
+    decision = `not recorded: ${errorText(error)}`;
+  }
+  logHook(cwd, { tag: "agent-start", decision, agent_id: input.agent_id, agent_type: input.agent_type });
+}
+
+function recipientRole(cwd: string, to: string): Role | null {
+  const root = repoRoot(cwd);
+  try {
+    return root === null ? null : recordedRole(root, to);
+  } catch {
+    return null;
+  }
+}
+
+export async function resume(io: Io): Promise<void> {
+  const input = await readInput(io);
+  if (input.tool_name !== "SendMessage" || input.permission_mode === "auto") return;
+  const cwd = hookCwd(input, io);
+  const role = recipientRole(cwd, String(input.tool_input?.to));
+  const problem = modeProblem(input.permission_mode, "send the message again");
+  if (role === null || problem === null) return;
+  logHook(cwd, { tag: "resume", decision: "denied", detail: problem, env: environment(), input });
+  deny(io, `stir refused to resume the ${role}. ${problem}`);
 }
 
 const GUARDED = /^stir:(implementer|test-writer|test-list-reviewer|test-code-reviewer|impl-code-reviewer)$/;

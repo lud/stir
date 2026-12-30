@@ -21,6 +21,15 @@
         ]
       },
       {
+        "matcher": "SendMessage",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/stirctl\" resume"
+          }
+        ]
+      },
+      {
         "matcher": "Bash",
         "hooks": [
           {
@@ -42,6 +51,15 @@
       }
     ],
     "SubagentStart": [
+      {
+        "matcher": "^stir:(implementer|test-writer)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/stirctl\" agent-start"
+          }
+        ]
+      },
       {
         "matcher": "^stir:(test-code-reviewer|impl-code-reviewer)$",
         "hooks": [

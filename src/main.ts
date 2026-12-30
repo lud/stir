@@ -3,7 +3,7 @@ import { isAbsolute, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { ParseArgsOptionsConfig } from "node:util";
 import { excluding, git, gitOk, GitError, repoRoot } from "./git.ts";
-import { gate, guard, launch, log, reviewContext, stopReminder, userCheckHook, userCheckSwitch } from "./hooks.ts";
+import { agentStart, gate, guard, launch, log, resume, reviewContext, stopReminder, userCheckHook, userCheckSwitch } from "./hooks.ts";
 import type { Io } from "./io.ts";
 import { print } from "./io.ts";
 import type { Check } from "./state.ts";
@@ -31,6 +31,8 @@ Hooks (read the hook input on stdin):
   gate                         PreToolUse on SubagentHandback
   launch                       PreToolUse on Agent: the test writer and the implementer start in auto
                                mode, the implementer on the recorded baseline
+  agent-start                  SubagentStart of the test writer and the implementer: records their ID
+  resume                       PreToolUse on SendMessage: the recorded agents resume in auto mode
   stop-reminder                SubagentStop of the implementer and the test writer
   review-context               SubagentStart of the code reviewers: the results of the checks
   user-check-hook              Stop: the user checks, once per state of the files
@@ -268,6 +270,8 @@ const COMMANDS: Record<string, Command> = {
   config: { run: config },
   gate: { hook: true, run: gate },
   launch: { hook: true, run: launch },
+  "agent-start": { hook: true, run: agentStart },
+  resume: { hook: true, run: resume },
   "stop-reminder": { hook: true, run: stopReminder },
   "review-context": { hook: true, run: reviewContext },
   guard: { hook: true, run: guard },

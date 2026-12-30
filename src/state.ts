@@ -1,6 +1,6 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
-import { git, gitDir, repoRoot, workTree } from "./git.ts";
+import { git, gitDir, gitOk, repoRoot, workTree } from "./git.ts";
 
 export type Contract = {
   baseline: string;
@@ -24,7 +24,9 @@ export type SavedChecks = { tree: string; outputs: CheckOutput[] };
 
 export type UserCheckRun = { checks: Check[]; tree: string; passed: boolean; requireFileChange: boolean };
 
-export type Store = { userChecks?: "off" };
+export type Role = "implementer" | "test writer";
+
+export type Store = { userChecks?: "off"; agents?: Record<string, { role: Role; session: string }> };
 
 export const LOCAL_CONFIG_PATH = ".claude/stir.local.json";
 
@@ -128,6 +130,11 @@ export function storeFile(root: string): string {
   return join(listDir(root), "state.json");
 }
 
+export function storeCommittable(root: string): boolean {
+  const file = storeFile(root);
+  return insideRoot(root, file) && !gitOk(["check-ignore", "-q", "--", file], root);
+}
+
 export function readStore(root: string): Store {
   const file = storeFile(root);
   if (!existsSync(file)) return {};
@@ -155,6 +162,18 @@ export function switchUserChecks(root: string, state: "on" | "off"): void {
   const { userChecks = "on", ...store } = readStore(root);
   if (state === userChecks) return;
   writeStore(root, state === "off" ? { ...store, userChecks: "off" } : store);
+}
+
+export function recordAgent(root: string, id: string, role: Role, session: string): void {
+  ignoreListDir(root);
+  if (storeCommittable(root)) throw new StirError(`git does not ignore ${storeFile(root)}`);
+  const store = readStore(root);
+  const agents = Object.entries(store.agents ?? {}).filter(([, agent]) => agent.session === session);
+  writeStore(root, { ...store, agents: { ...Object.fromEntries(agents), [id]: { role, session } } });
+}
+
+export function recordedRole(root: string, id: string): Role | null {
+  return readStore(root).agents?.[id]?.role ?? null;
 }
 
 export function clearBatch(cwd: string): void {

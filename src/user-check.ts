@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { relative, resolve } from "node:path";
-import { gitOk, repoRoot } from "./git.ts";
+import { repoRoot } from "./git.ts";
 import type { Config } from "./state.ts";
 import {
   configFile,
@@ -11,6 +11,7 @@ import {
   readConfig,
   readUserCheck,
   saveUserCheck,
+  storeCommittable,
   storeFile,
   switchUserChecks,
   userChecksOff,
@@ -57,9 +58,8 @@ export function skippedAtStop(cwd: string): boolean {
 }
 
 function committableWarning(root: string): string {
-  const file = storeFile(root);
-  if (!insideRoot(root, file) || gitOk(["check-ignore", "-q", "--", file], root)) return "";
-  return `\n${BOLD_YELLOW}⚠ WARNING: git does not ignore \`${relative(root, file)}\`. Committed, it turns the checks off for everyone: add it to .gitignore.${RESET}`;
+  if (!storeCommittable(root)) return "";
+  return `\n${BOLD_YELLOW}⚠ WARNING: git does not ignore \`${relative(root, storeFile(root))}\`. Committed, it turns the checks off for everyone: add it to .gitignore.${RESET}`;
 }
 
 export function switchReport(cwd: string, state: string): string {
