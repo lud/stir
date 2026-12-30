@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.2.0] - 2026-12-30
+
+### 🚀 Features
+
+- *(stir)* Adds /stir:user-check to turn the user checks off or on
+- *(stir)* Warns when git does not ignore the marker of /stir:user-check off
+- *(hooks)* Refuses to start the test writer and the implementer outside auto mode
+- *(stir)* Asks for auto mode before the run starts
+- *(stirctl)* Keeps the state of the checkout in state.json, in a directory git ignores
+- *(hooks)* Refuses to resume the test writer and the implementer outside auto mode
+- *(hooks)* Refuses to load the stir skill outside auto mode
+
+### 🐛 Bug Fixes
+
+- *(hooks)* Lets the stop after an accepted handback through
+- *(hooks)* Keeps the user check hook silent during a batch on an invalid configuration
+- *(hooks)* Leaves the agents of the project named like those of stir alone
+- *(hooks)* Checks the start of an agent under every spelling of its type
+- *(stir)* Says that resuming an agent checks the permission mode
+
+### ⚙️ Miscellaneous Tasks
+
+- Claude rules change
+
 ## [0.1.0] - 2026-12-22
 
 ### 🚀 Features
