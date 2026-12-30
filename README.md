@@ -106,13 +106,13 @@ Then, in your project:
 ```
 
 The setup writes `.claude/stir.json`: which files are tests, and which checks
-the test writer and the implementer must pass. It also adds `.stir/` to your
-`.gitignore`: stir keeps the working documents of a run there, the test lists
-and the specs it writes from a conversation.
+the test writer and the implementer must pass. Stir keeps the working documents
+of a run in `.stir/`, the test lists and the specs it writes from a
+conversation, and has git ignore that directory.
 
 To use stir in a project whose team does not, the setup can keep it out of the
 repository instead: it writes `.claude/stir.local.json`, and has git ignore it
-and `.stir/` for your clone only.
+for your clone only.
 
 ## Usage
 

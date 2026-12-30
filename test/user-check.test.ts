@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { CONFIG, exists, hook, hookLog, project, repo, started, stirctl, tempDir, write } from "./helpers.ts";
+import { git } from "../src/git.ts";
+import { CONFIG, exists, hook, hookLog, project, read, repo, started, stirctl, tempDir, write } from "./helpers.ts";
 
 function counted(): { log: string; runs: () => string[] } {
   const log = join(tempDir(), "runs.log");
@@ -295,21 +296,37 @@ describe("user-check-switch", () => {
     const dir = project(userConfig(log));
     write(dir, { "src/a.txt": "a\n" });
     await switched(join(dir, "src"), "off");
-    assert.equal(exists(dir, ".stir/user-check-off"), true);
+    assert.equal(exists(dir, ".stir/state.json"), true);
     assert.equal(await hook(dir, "user-check-hook", stop()), null);
     assert.deepEqual(runs(), []);
   });
 
-  test("keeps the marker in the configured directory of the test lists", async () => {
+  test("keeps the state in the configured directory of the test lists", async () => {
     const dir = project({ ...CONFIG, testListDir: "docs/cases" });
     await switched(dir, "off");
-    assert.equal(exists(dir, "docs/cases/user-check-off"), true);
+    assert.deepEqual(JSON.parse(read(dir, "docs/cases/state.json")), { userChecks: "off" });
     assert.equal(exists(dir, ".stir"), false);
   });
 
-  test("warns while off when git does not ignore the marker", async () => {
+  test("keeps the rest of the state", async () => {
+    const dir = project();
+    write(dir, { ".stir/state.json": JSON.stringify({ other: 1 }) });
+    await switched(dir, "off");
+    assert.deepEqual(JSON.parse(read(dir, ".stir/state.json")), { other: 1, userChecks: "off" });
+    await switched(dir, "on");
+    assert.deepEqual(JSON.parse(read(dir, ".stir/state.json")), { other: 1 });
+  });
+
+  test("has git ignore the state, without a warning", async () => {
+    const dir = project();
+    assert.doesNotMatch(await switched(dir, "off"), /WARNING/);
+    assert.equal(git(["status", "--porcelain"], dir), "");
+  });
+
+  test("warns while off when git does not ignore the state", async () => {
     const dir = project({ ...CONFIG, testListDir: "docs/cases" });
-    const warning = /`\/stir:user-check on`\.\n\u001b\[1;33m⚠ WARNING: git does not ignore `docs\/cases\/user-check-off`\. .*: add it to \.gitignore\.\u001b\[0m$/;
+    write(dir, { "docs/cases/.gitignore": "*.log\n" });
+    const warning = /`\/stir:user-check on`\.\n\u001b\[1;33m⚠ WARNING: git does not ignore `docs\/cases\/state\.json`\. .*: add it to \.gitignore\.\u001b\[0m$/;
     assert.match(await switched(dir, "off"), warning);
     assert.match(await switched(dir), warning);
     assert.doesNotMatch(await switched(dir, "on"), /WARNING/);
@@ -317,10 +334,16 @@ describe("user-check-switch", () => {
     assert.doesNotMatch(await switched(dir, "off"), /WARNING/);
   });
 
-  test("does not warn when the marker is outside the repository", async () => {
+  test("does not warn when the state is outside the repository", async () => {
     const dir = project({ ...CONFIG, testListDir: tempDir() });
     assert.match(await switched(dir, "off"), /^User checks: off\./);
     assert.doesNotMatch(await switched(dir), /WARNING/);
+  });
+
+  test("says which file to remove when the state cannot be read", async () => {
+    const dir = project();
+    write(dir, { ".stir/state.json": "{" });
+    assert.match(await switched(dir, "off"), /^The user checks could not be switched: .*\.stir\/state\.json cannot be read, remove it to start from an empty state: SyntaxError/);
   });
 
   test("can be turned off or on twice", async () => {
@@ -337,7 +360,7 @@ describe("user-check-switch", () => {
     assert.equal(exists(dir, ".stir"), false);
     await switched(dir, "off");
     assert.match(await switched(dir, ""), /^User checks: off\./);
-    assert.equal(exists(dir, ".stir/user-check-off"), true);
+    assert.equal(exists(dir, ".stir/state.json"), true);
   });
 
   test("refuses another argument, changing nothing", async () => {

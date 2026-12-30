@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Set up the stir flow in the current project with the user. Checks the prerequisites (git, Node), offers `excuse` (strongly recommended), then writes the stir configuration, `.claude/stir.json` for the team or `.claude/stir.local.json` for the user only, and has git ignore the test lists' directory (`.stir/`). The configuration holds the protected test paths, the command listing the tests, the checks the test writer's tests must pass, the checks the implementer's work must pass, the checks run when Claude ends a turn outside a batch, the review rounds. Use when the user asks to set up or configure stir, or when stir says it is not set up.
+description: Set up the stir flow in the current project with the user. Checks the prerequisites (git, Node), offers `excuse` (strongly recommended), then writes the stir configuration, `.claude/stir.json` for the team or `.claude/stir.local.json` for the user only. The configuration holds the protected test paths, the command listing the tests, the checks the test writer's tests must pass, the checks the implementer's work must pass, the checks run when Claude ends a turn outside a batch, the review rounds. Use when the user asks to set up or configure stir, or when stir says it is not set up.
 allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/stirctl:*)
 ---
 
@@ -57,14 +57,13 @@ default, section 8), which git ignores: stir commits the tests and the code, nev
 documents. The implementer works from the tests alone, and the tests are protected.
 
 Ask whether stir is for the team or for the user alone, in the first questions: it decides
-the file the setup writes and where git learns to ignore the directory.
+the file the setup writes. `stirctl` has git ignore the directory by itself, with a
+`.gitignore` inside it, except where git already tracks files of the project.
 
-- For the team: `.claude/stir.json`, and the directory in the project's `.gitignore`, both
-  committed: a teammate never runs the setup, and their clone must ignore the directory
-  too.
+- For the team: `.claude/stir.json`, committed.
 - For the user only, no trace of stir in the repository (a project whose team does not use
-  stir): `.claude/stir.local.json`, and both it and the directory in the `info/exclude`
-  file of the git directory, for this clone only.
+  stir): `.claude/stir.local.json`, in the `info/exclude` file of the git directory, for
+  this clone only.
 
 When the configuration above is read from `.claude/stir.json`, the team uses stir: skip the
 question, unless the user asks for settings of their own (`.claude/stir.local.json`,
@@ -326,8 +325,8 @@ the user, with the times, whether to turn the hook on:
 - Off: `"userChecks": []`. The hook does nothing.
 
 The user can also turn the hook off for a while with `/stir:user-check off`, then
-`/stir:user-check on`, the configuration being the same: a file in the test lists'
-directory, `user-check-off`, turns it off for every session of the checkout. `stirctl
+`/stir:user-check on`, the configuration being the same: the state is kept in
+`state.json`, in the test lists' directory, for every session of the checkout. `stirctl
 user-check` still runs the checks.
 
 The `Stop` hooks that check the whole tree (section 5) do the user checks' job, and fail
@@ -414,22 +413,16 @@ Then:
    and stop every `stirctl baseline`. Then run `${CLAUDE_PLUGIN_ROOT}/bin/stirctl
    user-check`, unless the user turned the user checks off: a check that fails now sends
    Claude back at the end of its next turn.
-3. Have git ignore the directory of the test lists, `.stir/` unless `testListDir` says
-   otherwise:
-   - For the team: add it to the project's `.gitignore`.
-   - For the user only: add it and `.claude/stir.local.json` to the `info/exclude` file of
-     the git directory (`git rev-parse --git-path info/exclude`), unless the user prefers
-     their global gitignore (`git config core.excludesFile`), for every project. Never to
-     the project's `.gitignore`: it is committed.
-
-   Then check that git ignores them: `git check-ignore .stir/` (and
-   `.claude/stir.local.json` for the user only) prints them.
+3. For the user only, have git ignore `.claude/stir.local.json`: add it to the
+   `info/exclude` file of the git directory (`git rev-parse --git-path info/exclude`),
+   unless the user prefers their global gitignore (`git config core.excludesFile`), for
+   every project. Never to the project's `.gitignore`: it is committed. Then check that `git
+   check-ignore .claude/stir.local.json` prints it.
 4. For the team:
    - For teammates to get stir, the plugin is enabled at project scope: `enabledPlugins`
      in the committed `.claude/settings.json`, with the plugin's ID as `/plugin` shows it
      (`stir@<marketplace>`). Not needed when the user loads it with `--plugin-dir`.
-   - Tell the user to commit `.claude/stir.json` and `.gitignore`; do not commit them
-     yourself unless asked.
+   - Tell the user to commit `.claude/stir.json`; do not commit it yourself unless asked.
 
    For the user only, the plugin stays enabled at user scope, and the project's
    `.claude/settings.json` is left as it is.

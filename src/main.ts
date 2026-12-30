@@ -7,7 +7,7 @@ import { gate, guard, launch, log, reviewContext, stopReminder, userCheckHook, u
 import type { Io } from "./io.ts";
 import { print } from "./io.ts";
 import type { Check } from "./state.ts";
-import { clearBatch, configFile, LOCAL_CONFIG_PATH, readBatch, readConfig, saveChecks, StirError, userChecksOff, writeBatch } from "./state.ts";
+import { clearBatch, configFile, ignoreListDir, LOCAL_CONFIG_PATH, readBatch, readConfig, saveChecks, StirError, userChecksOff, writeBatch } from "./state.ts";
 import { carryImplementerChecks, userCheck } from "./user-check.ts";
 import { listTests, pathspecs, runChecks, verifyAll } from "./verify.ts";
 
@@ -246,7 +246,17 @@ function status(io: Io): void {
   print(io, state === null ? "no batch in progress" : JSON.stringify(state, null, 2));
 }
 
-type Command = { options?: ParseArgsOptionsConfig; run: (io: Io, args: Args) => number | void | Promise<void> };
+function ignoreLists(io: Io): void {
+  const root = repoRoot(io.cwd);
+  if (root === null || !existsSync(configFile(root))) return;
+  try {
+    ignoreListDir(root);
+  } catch {
+    // The command reports an invalid configuration itself.
+  }
+}
+
+type Command = { hook?: boolean; options?: ParseArgsOptionsConfig; run: (io: Io, args: Args) => number | void | Promise<void> };
 
 const COMMANDS: Record<string, Command> = {
   baseline: { options: { protect: { type: "string", multiple: true } }, run: commitBaseline },
@@ -256,14 +266,14 @@ const COMMANDS: Record<string, Command> = {
   "user-check": { run: runUserCheck },
   status: { run: status },
   config: { run: config },
-  gate: { run: gate },
-  launch: { run: launch },
-  "stop-reminder": { run: stopReminder },
-  "review-context": { run: reviewContext },
-  guard: { run: guard },
-  "user-check-hook": { run: userCheckHook },
-  "user-check-switch": { run: userCheckSwitch },
-  log: { options: { tag: { type: "string" } }, run: (io, { values }) => log(io, values.tag ?? "untagged") },
+  gate: { hook: true, run: gate },
+  launch: { hook: true, run: launch },
+  "stop-reminder": { hook: true, run: stopReminder },
+  "review-context": { hook: true, run: reviewContext },
+  guard: { hook: true, run: guard },
+  "user-check-hook": { hook: true, run: userCheckHook },
+  "user-check-switch": { hook: true, run: userCheckSwitch },
+  log: { hook: true, options: { tag: { type: "string" } }, run: (io, { values }) => log(io, values.tag ?? "untagged") },
 };
 
 function usage(io: Io, error?: string): number {
@@ -282,6 +292,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
     return usage(io, (error as Error).message);
   }
   try {
+    if (!command.hook) ignoreLists(io);
     return (await command.run(io, args)) ?? 0;
   } catch (error) {
     if (error instanceof StirError || error instanceof GitError) {

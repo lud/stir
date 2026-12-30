@@ -10,6 +10,6 @@ disable-model-invocation: true
 A hook of the stir plugin answers this command before it reaches you. If you are reading
 this, the hook did not run, and nothing was switched.
 
-Tell the user so, and that they can switch by hand: an empty file `user-check-off` in the
-directory of the test lists (`testListDir` in the stir configuration, `.stir` by default)
-turns the user checks off, and removing it turns them on. Do nothing else.
+Tell the user so, and that they can switch by hand, in `state.json` in the directory of the
+test lists (`testListDir` in the stir configuration, `.stir` by default): `"userChecks":
+"off"` turns the user checks off, and removing that key turns them on. Do nothing else.

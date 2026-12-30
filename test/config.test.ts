@@ -52,7 +52,7 @@ describe("config", () => {
 
   test("says when the user checks are switched off", async () => {
     const dir = project(FULL);
-    write(dir, { "docs/cases/user-check-off": "" });
+    write(dir, { "docs/cases/state.json": JSON.stringify({ userChecks: "off" }) });
     assert.match(
       (await stirctl(dir, ["config"])).stdout,
       /\n- User checks, off: the user turned them off, `\/stir:user-check on` turns them on, in order:\n {2}- tests: `node --test`\n/,

@@ -1,6 +1,6 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { gitDir, repoRoot, workTree } from "./git.ts";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { git, gitDir, repoRoot, workTree } from "./git.ts";
 
 export type Contract = {
   baseline: string;
@@ -23,6 +23,8 @@ export type CheckKind = "test-writer" | "implementer";
 export type SavedChecks = { tree: string; outputs: CheckOutput[] };
 
 export type UserCheckRun = { checks: Check[]; tree: string; passed: boolean; requireFileChange: boolean };
+
+export type Store = { userChecks?: "off" };
 
 export const LOCAL_CONFIG_PATH = ".claude/stir.local.json";
 
@@ -104,22 +106,55 @@ export function readUserCheck(cwd: string): UserCheckRun | null {
   return JSON.parse(readFileSync(file, "utf8")) as UserCheckRun;
 }
 
-export function userChecksOffFile(root: string): string {
-  return join(resolve(root, readConfig(root).testListDir), "user-check-off");
+function listDir(root: string): string {
+  return resolve(root, readConfig(root).testListDir);
+}
+
+export function insideRoot(root: string, path: string): boolean {
+  const fromRoot = relative(root, path);
+  return fromRoot !== "" && !fromRoot.startsWith("..") && !isAbsolute(fromRoot);
+}
+
+// A directory holding files of the project keeps its new files visible to git.
+export function ignoreListDir(root: string): void {
+  const dir = listDir(root);
+  const file = join(dir, ".gitignore");
+  if (existsSync(file) || !insideRoot(root, dir) || git(["ls-files", "--", dir], root) !== "") return;
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(file, "*\n");
+}
+
+export function storeFile(root: string): string {
+  return join(listDir(root), "state.json");
+}
+
+export function readStore(root: string): Store {
+  const file = storeFile(root);
+  if (!existsSync(file)) return {};
+  try {
+    return JSON.parse(readFileSync(file, "utf8")) as Store;
+  } catch (error) {
+    throw new StirError(`${file} cannot be read, remove it to start from an empty state: ${String(error)}`);
+  }
+}
+
+export function writeStore(root: string, store: Store): void {
+  const file = storeFile(root);
+  mkdirSync(dirname(file), { recursive: true });
+  ignoreListDir(root);
+  const written = `${file}.${process.pid}`;
+  writeFileSync(written, JSON.stringify(store, null, 2) + "\n");
+  renameSync(written, file);
 }
 
 export function userChecksOff(root: string): boolean {
-  return existsSync(userChecksOffFile(root));
+  return readStore(root).userChecks === "off";
 }
 
 export function switchUserChecks(root: string, state: "on" | "off"): void {
-  const file = userChecksOffFile(root);
-  if (state === "on") {
-    rmSync(file, { force: true });
-    return;
-  }
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, "");
+  const { userChecks = "on", ...store } = readStore(root);
+  if (state === userChecks) return;
+  writeStore(root, state === "off" ? { ...store, userChecks: "off" } : store);
 }
 
 export function clearBatch(cwd: string): void {

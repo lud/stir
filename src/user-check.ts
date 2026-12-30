@@ -1,18 +1,19 @@
 import { existsSync } from "node:fs";
-import { isAbsolute, relative, resolve } from "node:path";
+import { relative, resolve } from "node:path";
 import { gitOk, repoRoot } from "./git.ts";
 import type { Config } from "./state.ts";
 import {
   configFile,
   currentTree,
+  insideRoot,
   readBatch,
   readChecks,
   readConfig,
   readUserCheck,
   saveUserCheck,
+  storeFile,
   switchUserChecks,
   userChecksOff,
-  userChecksOffFile,
 } from "./state.ts";
 import { runChecks } from "./verify.ts";
 
@@ -27,13 +28,9 @@ export type UserCheck =
   | { outcome: "passed" }
   | { outcome: "failed"; problems: string[] };
 
-function insideRoot(path: string): boolean {
-  return path !== "" && !path.startsWith("..") && !isAbsolute(path);
-}
-
 function checkedTree(root: string, config: Config): string {
-  const lists = relative(root, resolve(root, config.testListDir));
-  return currentTree(root, insideRoot(lists) ? [lists] : []);
+  const lists = resolve(root, config.testListDir);
+  return currentTree(root, insideRoot(root, lists) ? [relative(root, lists)] : []);
 }
 
 export function userCheck(cwd: string, requireFileChange: boolean): UserCheck {
@@ -60,9 +57,9 @@ export function skippedAtStop(cwd: string): boolean {
 }
 
 function committableWarning(root: string): string {
-  const marker = relative(root, userChecksOffFile(root));
-  if (!insideRoot(marker) || gitOk(["check-ignore", "-q", "--", marker], root)) return "";
-  return `\n${BOLD_YELLOW}⚠ WARNING: git does not ignore \`${marker}\`. Committed, it turns the checks off for everyone: add it to .gitignore.${RESET}`;
+  const file = storeFile(root);
+  if (!insideRoot(root, file) || gitOk(["check-ignore", "-q", "--", file], root)) return "";
+  return `\n${BOLD_YELLOW}⚠ WARNING: git does not ignore \`${relative(root, file)}\`. Committed, it turns the checks off for everyone: add it to .gitignore.${RESET}`;
 }
 
 export function switchReport(cwd: string, state: string): string {
