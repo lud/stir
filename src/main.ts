@@ -3,7 +3,7 @@ import { isAbsolute, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { ParseArgsOptionsConfig } from "node:util";
 import { excluding, git, gitOk, GitError, repoRoot } from "./git.ts";
-import { agentStart, gate, guard, launch, log, resume, reviewContext, stopReminder, userCheckHook, userCheckSwitch } from "./hooks.ts";
+import { agentStart, gate, guard, launch, log, resume, reviewContext, skillStart, stopReminder, userCheckHook, userCheckSwitch } from "./hooks.ts";
 import type { Io } from "./io.ts";
 import { print } from "./io.ts";
 import type { Check } from "./state.ts";
@@ -29,6 +29,8 @@ const USAGE = `Usage: stirctl <command>
 
 Hooks (read the hook input on stdin):
   gate                         PreToolUse on SubagentHandback
+  skill-start                  UserPromptExpansion of /stir:stir and PreToolUse on Skill: the stir
+                               skill starts in auto mode
   launch                       PreToolUse on Agent: the test writer and the implementer start in auto
                                mode, the implementer on the recorded baseline
   agent-start                  SubagentStart of the test writer and the implementer: records their ID
@@ -269,6 +271,7 @@ const COMMANDS: Record<string, Command> = {
   status: { run: status },
   config: { run: config },
   gate: { hook: true, run: gate },
+  "skill-start": { hook: true, run: skillStart },
   launch: { hook: true, run: launch },
   "agent-start": { hook: true, run: agentStart },
   resume: { hook: true, run: resume },

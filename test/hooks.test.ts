@@ -190,6 +190,72 @@ describe("launch", () => {
   });
 });
 
+describe("skill-start", () => {
+  const typed = (permission_mode: string | undefined, command_name = "stir:stir") => ({
+    hook_event_name: "UserPromptExpansion",
+    permission_mode,
+    command_name,
+    command_args: "docs/spec.md",
+  });
+  const called = (permission_mode: string | undefined, skill = "stir:stir") => ({
+    hook_event_name: "PreToolUse",
+    tool_name: "Skill",
+    permission_mode,
+    tool_input: { skill, args: "docs/spec.md" },
+  });
+  const why = (mode: string | undefined) =>
+    `The permission mode of the session is \`${mode ?? "unknown"}\`, and stir needs \`auto\`: ` +
+    "Claude Code gives the subagents the SubagentHandback tool in that mode only, and the gate checks their work when they call it.";
+  const change = "switch the session to auto mode (Shift+Tab, or `--permission-mode auto` for a headless run)";
+
+  for (const mode of ["default", "acceptEdits", "plan", "dontAsk", "bypassPermissions", undefined]) {
+    test(`refuses the skill in the permission mode ${mode}`, async () => {
+      const dir = project();
+      assert.deepEqual(await hook(dir, "skill-start", typed(mode)), {
+        decision: "block",
+        reason: `stir did not start. ${why(mode)} To go on, ${change}, then run the command again.`,
+      });
+      const output = await hook(dir, "skill-start", called(mode));
+      assert.equal(output?.hookSpecificOutput?.permissionDecision, "deny");
+      assert.equal(
+        output?.hookSpecificOutput?.permissionDecisionReason,
+        `stir refused to start. ${why(mode)} Stop here and ask the user to ${change}, then load the skill again.`,
+      );
+      assert.deepEqual(hookLog(dir).map(({ decision }) => decision), ["denied", "denied"]);
+    });
+  }
+
+  test("recognizes the names Claude can call the skill by", async () => {
+    const dir = project();
+    for (const name of ["stir", "/stir", "/stir:stir"]) {
+      assert.equal((await hook(dir, "skill-start", called("default", name)))?.hookSpecificOutput?.permissionDecision, "deny", name);
+    }
+  });
+
+  test("lets a command of the user named stir through", async () => {
+    assert.equal(await hook(project(), "skill-start", typed("default", "stir")), null);
+  });
+
+  test("lets the skill start in auto mode", async () => {
+    const dir = project();
+    assert.equal(await hook(dir, "skill-start", typed("auto")), null);
+    assert.equal(await hook(dir, "skill-start", called("auto")), null);
+  });
+
+  test("lets the other skills start in any permission mode", async () => {
+    const dir = project();
+    for (const name of ["stir:setup", "stir:user-check", "other:stir"]) {
+      assert.equal(await hook(dir, "skill-start", typed("default", name)), null, name);
+      assert.equal(await hook(dir, "skill-start", called("default", name)), null, name);
+    }
+    assert.deepEqual(hookLog(dir), []);
+  });
+
+  test("refuses the skill outside a git repository", async () => {
+    assert.equal((await hook(tempDir(), "skill-start", typed("default")))?.decision, "block");
+  });
+});
+
 describe("resume", () => {
   const start = (input: object = {}) => ({
     hook_event_name: "SubagentStart",

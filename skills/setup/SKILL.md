@@ -77,8 +77,8 @@ now looks in `.stir`). When git tracks lists there, propose to move the director
 
 - A git repository with at least one commit: `stirctl baseline` branches from it.
 - Node 22.18 or later on the `PATH` (`node --version`): `stirctl` runs on it.
-- Claude Code in auto mode during a run: hooks refuse to start or resume the test
-  writer and the implementer in any other permission mode.
+- Claude Code in auto mode during a run: hooks refuse to load the `stir:stir` skill, and
+  to start or resume the test writer and the implementer, in any other permission mode.
 
 `excuse` is optional and strongly recommended: it is the guarantee that the implementer
 adds no untested code without a real reason. Its check, `excuse check --run-coverage`,

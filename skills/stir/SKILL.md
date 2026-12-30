@@ -28,9 +28,11 @@ You hold the judgment: the spec, the test list, what each agent gets and what th
 reviewers' findings are worth. Keep your context for judging: read what the agents
 produce, do not write it for them.
 
-The run needs the session in auto mode: hooks refuse to start or resume the test writer
-and the implementer in any other permission mode. When the session is in another mode, ask the
-user to switch to auto mode (Shift+Tab) before any other step, the test list included.
+The run needs the session in auto mode, the test list included: hooks refuse to load this
+skill, and to start or resume the test writer and the implementer, in any other permission
+mode. The mode can change once the skill is loaded: when the session is in another mode, or
+a hook refuses, ask the user to switch to auto mode (Shift+Tab) before any other step, a new
+test list included.
 
 `stirctl` does the mechanical steps (commits, baseline, checks). Commits go through it,
 never through `git commit`, except the commit of the specs (section 3), or when the user

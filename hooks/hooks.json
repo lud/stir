@@ -12,6 +12,15 @@
         ]
       },
       {
+        "matcher": "Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/stirctl\" skill-start"
+          }
+        ]
+      },
+      {
         "matcher": "Agent",
         "hooks": [
           {
@@ -71,6 +80,15 @@
       }
     ],
     "UserPromptExpansion": [
+      {
+        "matcher": "^stir:stir$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/stirctl\" skill-start"
+          }
+        ]
+      },
       {
         "matcher": "^stir:user-check$",
         "hooks": [

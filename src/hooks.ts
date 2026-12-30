@@ -18,8 +18,9 @@ type HookInput = {
   agent_type?: string;
   permission_mode?: string;
   tool_name?: string;
-  tool_input?: { message?: unknown; subagent_type?: unknown; to?: unknown };
+  tool_input?: { message?: unknown; subagent_type?: unknown; to?: unknown; skill?: unknown };
   cwd?: string;
+  command_name?: unknown;
   command_args?: unknown;
   [key: string]: unknown;
 };
@@ -277,13 +278,37 @@ export async function gate(io: Io): Promise<void> {
   }
 }
 
-function modeProblem(mode: string | undefined, retry: string): string | null {
-  if (mode === "auto") return null;
+const SWITCH_MODE = "switch the session to auto mode (Shift+Tab, or `--permission-mode auto` for a headless run)";
+
+function modeReason(mode: string | undefined): string {
   return (
     `The permission mode of the session is \`${mode ?? "unknown"}\`, and stir needs \`auto\`: ` +
-    "Claude Code gives the subagents the SubagentHandback tool in that mode only, and the gate checks their work when they call it. " +
-    `Stop here and ask the user to switch the session to auto mode (Shift+Tab, or \`--permission-mode auto\` for a headless run), then ${retry}.`
+    "Claude Code gives the subagents the SubagentHandback tool in that mode only, and the gate checks their work when they call it."
   );
+}
+
+function modeProblem(mode: string | undefined, retry: string): string | null {
+  if (mode === "auto") return null;
+  return `${modeReason(mode)} Stop here and ask the user to ${SWITCH_MODE}, then ${retry}.`;
+}
+
+// Claude Code gives the full name of a command the user types, and the name as Claude wrote it in a Skill call.
+const TYPED_STIR = /^stir:stir$/;
+const CALLED_STIR = /^\/?(stir:)?stir$/;
+
+export async function skillStart(io: Io): Promise<void> {
+  const input = await readInput(io);
+  const typed = input.hook_event_name === "UserPromptExpansion";
+  const starts = typed ? TYPED_STIR.test(String(input.command_name)) : CALLED_STIR.test(String(input.tool_input?.skill));
+  const problem = modeProblem(input.permission_mode, "load the skill again");
+  if (!starts || problem === null) return;
+  logHook(hookCwd(input, io), { tag: "skill-start", decision: "denied", detail: problem, env: environment(), input });
+  if (typed) {
+    const reason = `stir did not start. ${modeReason(input.permission_mode)} To go on, ${SWITCH_MODE}, then run the command again.`;
+    io.stdout.write(JSON.stringify({ decision: "block", reason }));
+  } else {
+    deny(io, `stir refused to start. ${problem}`);
+  }
 }
 
 function baselineProblem(cwd: string): string | null {
